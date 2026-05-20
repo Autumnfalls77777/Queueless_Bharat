@@ -1,39 +1,76 @@
-**Welcome to your Base44 project** 
+# Queue-less BHARAT 🇮🇳
 
-**About**
+A smart queue management and public service optimization platform designed to reduce waiting time in government offices using analytics, crowd monitoring, and intelligent queue prediction.
 
-View and Edit  your app on [Base44.com](http://Base44.com) 
+Built for hackathons/startup prototyping with a scalable frontend architecture and backend-ready modular structure.
 
-This project contains everything you need to run your app locally.
+---
 
-**Edit the code in your local development environment**
+# 🚀 Features
 
-Any change pushed to the repo will also be reflected in the Base44 Builder.
+- Smart queue monitoring dashboard
+- Live crowd insights
+- Office occupancy analytics
+- Token booking system
+- Nearby office discovery
+- Smart alerts & notifications
+- User profiles
+- Admin dashboard
+- Mobile responsive UI
+- Mock API architecture for local development
+- Backend-ready modular services
+- Future AI/CCTV integration support
 
-**Prerequisites:** 
+---
 
-1. Clone the repository using the project's Git URL 
-2. Navigate to the project directory
-3. Install dependencies: `npm install`
-4. Create an `.env.local` file and set the right environment variables
+# 🧠 Vision
 
-```
-VITE_BASE44_APP_ID=your_app_id
-VITE_BASE44_APP_BASE_URL=your_backend_url
+Queue-less BHARAT aims to modernize public service waiting systems by:
+- reducing physical queues
+- minimizing waiting time
+- improving citizen experience
+- helping offices manage crowd flow intelligently
 
-e.g.
-VITE_BASE44_APP_ID=cbef744a8545c389ef439ea6
-VITE_BASE44_APP_BASE_URL=https://my-to-do-list-81bfaad7.base44.app
-```
+---
 
-Run the app: `npm run dev`
+# 🛠 Tech Stack
 
-**Publish your changes**
+## Frontend
+- React.js
+- Vite
+- TailwindCSS
+- React Router
+- TanStack Query (React Query)
+- Framer Motion
+- Recharts
+- Radix UI
 
-Open [Base44.com](http://Base44.com) and click on Publish.
+## Architecture
+- Modular API Services
+- Centralized Config System
+- Mock Data Layer
+- Protected Routes
+- Error Boundaries
+- Lazy Loading & Code Splitting
 
-**Docs & Support**
+## Mobile Readiness
+- Capacitor-compatible structure
+- Responsive mobile-first layouts
+- Android-ready architecture
 
-Documentation: [https://docs.base44.com/Integrations/Using-GitHub](https://docs.base44.com/Integrations/Using-GitHub)
+---
 
-Support: [https://app.base44.com/support](https://app.base44.com/support)
+# 📂 Project Structure
+
+```bash
+src/
+│
+├── api/            # Centralized API client & endpoints
+├── components/     # Reusable UI components
+├── config/         # Environment & global configs
+├── data/           # Mock/demo data
+├── hooks/          # Custom React hooks
+├── lib/            # Utilities & query client
+├── pages/          # Application pages
+├── services/       # Backend service abstraction
+├── utils/          # Helper functions
