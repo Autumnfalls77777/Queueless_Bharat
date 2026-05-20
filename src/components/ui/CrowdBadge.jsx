@@ -1,5 +1,6 @@
 import React from 'react';
 import { CROWD_COLORS } from '@/data/mockOffices';
+import { useLanguage } from '@/context/LanguageContext';
 
 export default function CrowdBadge({ level, size = 'sm', pulse = false }) {
   const config = CROWD_COLORS[level] || CROWD_COLORS.low;
@@ -16,17 +17,19 @@ export default function CrowdBadge({ level, size = 'sm', pulse = false }) {
     heavy: 'bg-red-500',
   };
 
+  const { t } = useLanguage();
+
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full font-inter font-medium border ${sizes[size]}`}
       style={{ backgroundColor: config.light, color: config.text, borderColor: config.bg + '40' }}
       role="status"
-      aria-label={`Crowd level: ${config.label}`}
+      aria-label={`Crowd level: ${t(`crowd.${level}`)}`}
     >
       <span
         className={`w-1.5 h-1.5 rounded-full ${dotColors[level]} ${pulse ? (level === 'heavy' ? 'pulse-red' : level === 'low' ? 'pulse-green' : '') : ''}`}
       />
-      {config.label}
+      {t(`crowd.${level}`)}
     </span>
   );
 }

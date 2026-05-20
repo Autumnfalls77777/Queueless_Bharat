@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { OFFICES } from '@/data/mockOffices';
 import CrowdBadge from '@/components/ui/CrowdBadge';
+import { useLanguage } from '@/context/LanguageContext';
 
 const ALERT_TYPES = [
   { id: 'low_crowd', icon: TrendingDown, color: '#1FA971', bg: '#D1FAE5', label: 'Low Crowd Alert', desc: 'Queue drops below 20 people', default: true },
@@ -74,15 +75,15 @@ function OTPVerification({ phone, onVerified, onCancel }) {
   };
 
   return (
-    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="bg-white rounded-3xl p-6 card-shadow-lg border border-border/20">
+    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="bg-card rounded-3xl p-6 card-shadow-lg border border-border/20 transition-colors">
       {!verified ? (
         <>
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-[#0B1F3A]/10 flex items-center justify-center">
-              <Shield size={22} className="text-[#0B1F3A]" />
+            <div className="w-12 h-12 rounded-2xl bg-card-foreground/10 flex items-center justify-center">
+              <Shield size={22} className="text-foreground" />
             </div>
             <div>
-              <h3 className="font-poppins font-bold text-base">Verify Number</h3>
+              <h3 className="font-poppins font-bold text-base text-foreground">Verify Number</h3>
               <p className="font-inter text-xs text-muted-foreground">OTP sent to +91 {phone}</p>
             </div>
           </div>
@@ -94,15 +95,15 @@ function OTPVerification({ phone, onVerified, onCancel }) {
                 type="tel"
                 value={d}
                 onChange={e => handleChange(e.target.value, i)}
-                className="w-11 h-13 text-center rounded-xl border-2 font-poppins font-bold text-lg outline-none focus:border-saffron transition-all bg-[#F8FAFC]"
+                className="w-11 h-13 text-center rounded-xl border-2 font-poppins font-bold text-lg text-foreground outline-none focus:border-saffron transition-all bg-card-foreground/5"
                 style={{ height: '52px', borderColor: d ? '#FF9933' : undefined }}
                 maxLength={1}
               />
             ))}
           </div>
           <div className="flex gap-3">
-            <button onClick={onCancel} className="flex-1 py-3.5 rounded-xl border border-border text-foreground font-inter text-sm hover:bg-gray-50 transition-all">Cancel</button>
-            <button onClick={handleVerify} className="flex-1 py-3.5 rounded-xl bg-[#0B1F3A] text-white font-poppins font-semibold text-sm hover:opacity-90 transition-all">Verify OTP</button>
+            <button onClick={onCancel} className="flex-1 py-3.5 rounded-xl border border-border text-foreground font-inter text-sm hover:bg-card-foreground/5 transition-all">Cancel</button>
+            <button onClick={handleVerify} className="flex-1 py-3.5 rounded-xl bg-[#0B1F3A] dark:bg-foreground text-white dark:text-[#0B1F3A] font-poppins font-semibold text-sm hover:opacity-90 transition-all">Verify OTP</button>
           </div>
         </>
       ) : (
@@ -111,11 +112,11 @@ function OTPVerification({ phone, onVerified, onCancel }) {
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             transition={{ type: 'spring', stiffness: 300 }}
-            className="w-16 h-16 rounded-full bg-[#D1FAE5] flex items-center justify-center mx-auto mb-4"
+            className="w-16 h-16 rounded-full bg-[#D1FAE5] dark:bg-[#1FA971]/20 flex items-center justify-center mx-auto mb-4"
           >
             <CheckCircle2 size={32} className="text-[#1FA971]" />
           </motion.div>
-          <p className="font-poppins font-bold text-lg">Alerts Activated!</p>
+          <p className="font-poppins font-bold text-lg text-foreground">Alerts Activated!</p>
           <p className="font-inter text-xs text-muted-foreground mt-1">You'll receive alerts on +91 {phone}</p>
         </motion.div>
       )}
@@ -132,50 +133,106 @@ export default function SmartAlerts() {
   const [phone, setPhone] = useState('');
   const [channel, setChannel] = useState('whatsapp');
   const [showVerify, setShowVerify] = useState(false);
+  const { t } = useLanguage();
 
   const toggleOffice = id =>
     setSelectedOffices(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
-  const steps = ['offices', 'preferences', 'contact'];
-  const stepIdx = steps.indexOf(step);
-  const stepLabels = ['Offices', 'Alert Types', 'Contact'];
+  const stepState = { offices: 0, preferences: 1, contact: 2 };
+  const stepLabels = ['Offices', 'Preferences', 'Contact'];
 
   return (
-    <div className="bg-[#F0F4F8] min-h-screen">
+    <div className="w-full pb-8 flex flex-col items-center min-h-screen">
       {/* Header */}
-      <div className="hero-gradient px-5 pt-12 pb-6 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-40 h-40 rounded-full bg-saffron/8 blur-3xl pointer-events-none" />
-        <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
-          <div className="flex items-center gap-2 mb-1">
-            <Bell size={13} className="text-saffron" />
-            <span className="font-inter text-xs text-white/50 uppercase tracking-widest">Smart Alerts</span>
+      <div className="w-full max-w-7xl md:rounded-3xl hero-gradient px-4 md:px-8 py-8 md:py-12 shadow-lg md:mx-4 lg:mx-8 mb-6 mt-4 md:mt-6 flex flex-col items-center text-center transition-colors relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-64 h-64 rounded-full bg-saffron/10 blur-3xl pointer-events-none" />
+        <div 
+          className="absolute inset-0 z-0 opacity-50 pointer-events-none"
+          style={{
+            backgroundImage: 'url(/map_bg.png)',
+            backgroundPosition: 'right center',
+            backgroundSize: 'cover',
+            backgroundRepeat: 'no-repeat',
+            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, transparent 10%, black 100%)',
+            maskImage: 'linear-gradient(to right, transparent 0%, transparent 10%, black 100%)'
+          }}
+        />
+        <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="relative z-10 max-w-2xl mx-auto">
+          <div className="flex items-center justify-center gap-2 mb-2 text-white uppercase tracking-widest text-xs font-semibold">
+            <Bell size={14} /> {t('landing.smartAlerts') || 'Smart Alerts'}
           </div>
-          <h1 className="font-poppins font-bold text-white text-2xl">Stay Ahead of Queues</h1>
-          <p className="font-inter text-white/50 text-xs mt-1">AI-powered personalized notifications</p>
+          <h1 className="font-poppins font-bold text-3xl md:text-4xl text-white mb-2 tracking-tight">{t('alerts.title')}</h1>
+          <p className="font-inter text-sm text-white/70">{t('alerts.desc')}</p>
         </motion.div>
-
-        {/* Step progress */}
-        <div className="mt-5 space-y-2">
-          <div className="flex gap-2">
-            {steps.map((s, i) => (
-              <div key={s} className={`h-1 flex-1 rounded-full transition-all duration-500 ${i <= stepIdx ? 'bg-saffron' : 'bg-white/15'}`} />
-            ))}
-          </div>
-          <div className="flex justify-between">
-            {stepLabels.map((l, i) => (
-              <span key={l} className={`font-inter text-[10px] transition-colors ${i <= stepIdx ? 'text-saffron/80' : 'text-white/25'}`}>{l}</span>
-            ))}
-          </div>
-        </div>
       </div>
+      
+      <div className="w-full max-w-7xl px-4 pb-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Sidebar */}
+          <div className="lg:col-span-4 flex flex-col gap-6 sticky top-24">
+            <div className="bg-card rounded-2xl p-6 card-shadow border border-border/20 transition-colors">
+              <h3 className="font-poppins font-bold text-lg mb-4 text-foreground">{t('alerts.why')}</h3>
+              <ul className="space-y-4">
+                {[
+                  { icon: Zap, title: t('alerts.why1Title'), desc: t('alerts.why1Desc') },
+                  { icon: Clock, title: t('alerts.why2Title'), desc: t('alerts.why2Desc') },
+                  { icon: Shield, title: t('alerts.why3Title'), desc: t('alerts.why3Desc') }
+                ].map((feature, i) => (
+                  <li key={i} className="flex items-start gap-3">
+                    <div className="w-8 h-8 rounded-xl bg-saffron/15 flex items-center justify-center shrink-0">
+                      <feature.icon size={16} className="text-saffron" />
+                    </div>
+                    <div>
+                      <p className="font-poppins font-semibold text-sm text-foreground">{feature.title}</p>
+                      <p className="font-inter text-xs text-muted-foreground mt-0.5">{feature.desc}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="bg-card rounded-2xl p-6 card-shadow border border-border/20 transition-colors">
+              <div className="flex items-center gap-3 mb-2">
+                <Shield size={20} className="text-[#1FA971]" />
+                <h3 className="font-poppins font-bold text-sm text-foreground">{t('alerts.privacy')}</h3>
+              </div>
+              <p className="font-inter text-xs text-muted-foreground leading-relaxed">
+                {t('alerts.privacyDesc')}
+              </p>
+            </div>
+          </div>
 
-      <div className="px-4 pt-4 pb-8 space-y-4">
+          {/* Main Wizard */}
+          <div className="lg:col-span-8 flex flex-col gap-6">
+            {/* Step Indicators */}
+            <div className="bg-card rounded-2xl p-6 card-shadow border border-border/20 transition-colors">
+              <div className="flex items-center justify-between relative px-2 md:px-8">
+                <div className="absolute left-10 right-10 top-1/2 -translate-y-1/2 h-[2px] bg-border/40 -z-10" />
+                {[1, 2, 3].map((stepNum, idx) => (
+                  <div key={stepNum} className="flex flex-col items-center gap-2">
+                    <div
+                      className={`w-10 h-10 rounded-full flex items-center justify-center font-poppins font-semibold text-sm transition-colors border-2 shadow-sm ${
+                        step === Object.keys(stepState)[stepNum - 1]
+                          ? 'bg-[#0B1F3A] dark:bg-foreground border-[#0B1F3A] dark:border-foreground text-white dark:text-[#0B1F3A]'
+                          : stepNum < Object.keys(stepState).indexOf(step) + 1
+                          ? 'bg-saffron border-saffron text-white'
+                          : 'bg-card border-border text-muted-foreground'
+                      }`}
+                    >
+                      {stepNum < Object.keys(stepState).indexOf(step) + 1 ? <CheckCircle2 size={18} /> : stepNum}
+                    </div>
+                    <span className={`text-xs font-inter font-medium hidden md:block ${step === Object.keys(stepState)[stepNum - 1] ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}>
+                      {stepLabels[idx]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
         <AnimatePresence mode="wait">
           {step === 'offices' && (
             <motion.div key="offices" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-3">
               <div>
-                <h2 className="font-poppins font-semibold text-foreground text-base">Which offices to track?</h2>
-                <p className="font-inter text-xs text-muted-foreground mt-0.5">Select your frequently visited offices</p>
+                <h2 className="font-poppins font-semibold text-foreground text-base">{t('alerts.selectOffices')}</h2>
+                <p className="font-inter text-xs text-muted-foreground mt-0.5">{t('alerts.selectOfficesDesc')}</p>
               </div>
               {OFFICES.map(office => {
                 const selected = selectedOffices.includes(office.id);
@@ -185,19 +242,19 @@ export default function SmartAlerts() {
                     whileTap={{ scale: 0.97 }}
                     onClick={() => toggleOffice(office.id)}
                     className={`w-full flex items-center gap-3 p-4 rounded-2xl border-2 transition-all text-left ${
-                      selected ? 'border-[#0B1F3A] bg-white shadow-sm' : 'border-border/30 bg-white/70 hover:border-[#0B1F3A]/30'
+                      selected ? 'border-[#0B1F3A] dark:border-saffron bg-card shadow-sm' : 'border-border/30 bg-card/70 hover:border-[#0B1F3A]/30'
                     }`}
                   >
-                    <div className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition-all ${selected ? 'border-[#0B1F3A] bg-[#0B1F3A]' : 'border-gray-300 bg-white'}`}>
-                      {selected && <CheckCircle2 size={13} className="text-white" />}
+                    <div className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition-all ${selected ? 'border-[#0B1F3A] dark:border-saffron bg-[#0B1F3A] dark:bg-saffron' : 'border-gray-300 dark:border-gray-600 bg-card'}`}>
+                      {selected && <CheckCircle2 size={13} className="text-white dark:text-[#0B1F3A]" />}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-poppins font-semibold text-sm text-foreground truncate">{office.name}</p>
-                      <p className="font-inter text-xs text-muted-foreground">{office.city} • {office.distance}</p>
+                      <p className="font-poppins font-semibold text-sm text-foreground truncate">{t(`office.${office.name.replace(/\s+/g, '')}`) || office.name}</p>
+                      <p className="font-inter text-xs text-muted-foreground">{t(`city.${office.city.replace(/\s+/g, '')}`) || office.city} • {office.distance}</p>
                     </div>
-                    <div className="flex flex-col items-end gap-1">
+                    <div className="flex flex-col items-end gap-1 shrink-0">
                       <CrowdBadge level={office.crowdLevel} size="xs" />
-                      <span className="font-inter text-xs text-muted-foreground">{office.avgWait}m wait</span>
+                      <span className="font-inter text-xs text-muted-foreground">{office.avgWait}{t('map.minWait') ? ' ' + t('map.minWait') : 'm wait'}</span>
                     </div>
                   </motion.button>
                 );
@@ -209,7 +266,7 @@ export default function SmartAlerts() {
                 disabled={selectedOffices.length === 0}
                 className="w-full py-4 rounded-2xl bg-[#0B1F3A] text-white font-poppins font-bold text-sm disabled:opacity-30 hover:opacity-90 transition-all mt-2"
               >
-                Continue — {selectedOffices.length} selected <ArrowRight size={15} className="inline ml-1" />
+                {t('alerts.continueBtn').replace('{count}', selectedOffices.length)} <ArrowRight size={15} className="inline ml-1" />
               </motion.button>
             </motion.div>
           )}
@@ -217,8 +274,8 @@ export default function SmartAlerts() {
           {step === 'preferences' && (
             <motion.div key="prefs" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-3">
               <div>
-                <h2 className="font-poppins font-semibold text-foreground text-base">Choose alert types</h2>
-                <p className="font-inter text-xs text-muted-foreground mt-0.5">Customize what notifies you</p>
+                <h2 className="font-poppins font-semibold text-foreground text-base">{t('alerts.chooseTypes')}</h2>
+                <p className="font-inter text-xs text-muted-foreground mt-0.5">{t('alerts.customize')}</p>
               </div>
               {ALERT_TYPES.map(type => (
                 <AlertToggle
@@ -229,8 +286,8 @@ export default function SmartAlerts() {
                 />
               ))}
               <div className="flex gap-3 pt-2">
-                <button onClick={() => setStep('offices')} className="flex-1 py-3.5 rounded-2xl border border-border font-inter text-sm hover:bg-gray-50 transition-all">Back</button>
-                <button onClick={() => setStep('contact')} className="flex-1 py-3.5 rounded-2xl bg-[#0B1F3A] text-white font-poppins font-semibold text-sm hover:opacity-90 transition-all">Next</button>
+                <button onClick={() => setStep('offices')} className="flex-1 py-3.5 rounded-2xl border border-border text-foreground font-inter text-sm hover:bg-card-foreground/5 transition-all">{t('alerts.back')}</button>
+                <button onClick={() => setStep('contact')} className="flex-1 py-3.5 rounded-2xl bg-[#0B1F3A] dark:bg-foreground text-white dark:text-[#0B1F3A] font-poppins font-semibold text-sm hover:opacity-90 transition-all">{t('alerts.next')}</button>
               </div>
             </motion.div>
           )}
@@ -238,8 +295,8 @@ export default function SmartAlerts() {
           {step === 'contact' && !showVerify && (
             <motion.div key="contact" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-4">
               <div>
-                <h2 className="font-poppins font-semibold text-foreground text-base">How should we reach you?</h2>
-                <p className="font-inter text-xs text-muted-foreground mt-0.5">Choose your preferred notification channel</p>
+                <h2 className="font-poppins font-semibold text-foreground text-base">{t('alerts.reachYou')}</h2>
+                <p className="font-inter text-xs text-muted-foreground mt-0.5">{t('alerts.reachYouDesc')}</p>
               </div>
 
               <div className="grid grid-cols-3 gap-2.5">
@@ -248,7 +305,7 @@ export default function SmartAlerts() {
                     key={ch.id}
                     whileTap={{ scale: 0.95 }}
                     onClick={() => setChannel(ch.id)}
-                    className={`p-3.5 rounded-2xl border-2 text-center transition-all ${channel === ch.id ? 'border-[#0B1F3A] bg-white shadow-sm' : 'border-border/30 bg-white/70'}`}
+                    className={`p-3.5 rounded-2xl border-2 text-center transition-all ${channel === ch.id ? 'border-[#0B1F3A] dark:border-saffron bg-card shadow-sm' : 'border-border/30 bg-card/70'}`}
                   >
                     <div
                       className="w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-2"
@@ -262,29 +319,29 @@ export default function SmartAlerts() {
                 ))}
               </div>
 
-              <div className="bg-white rounded-2xl p-4 card-shadow border border-border/20">
-                <p className="font-poppins font-semibold text-sm mb-3">Your Mobile Number</p>
+              <div className="bg-card rounded-2xl p-4 card-shadow border border-border/20 transition-colors">
+                <p className="font-poppins font-semibold text-sm mb-3 text-foreground">{t('alerts.mobileNumber')}</p>
                 <div className="flex gap-2">
-                  <div className="px-3 py-3 rounded-xl bg-[#F8FAFC] border border-border font-inter text-sm text-muted-foreground shrink-0">+91</div>
+                  <div className="px-3 py-3 rounded-xl bg-card-foreground/5 border border-border font-inter text-sm text-muted-foreground shrink-0">+91</div>
                   <input
                     type="tel"
                     placeholder="10-digit number"
                     value={phone}
                     onChange={e => setPhone(e.target.value.replace(/\D/, '').slice(0, 10))}
-                    className="flex-1 px-4 py-3 rounded-xl bg-[#F8FAFC] border border-border font-inter text-sm outline-none focus:border-[#0B1F3A] transition-all"
+                    className="flex-1 px-4 py-3 rounded-xl bg-card-foreground/5 border border-border font-inter text-sm text-foreground outline-none focus:border-[#0B1F3A] dark:focus:border-saffron transition-all"
                   />
                 </div>
               </div>
 
               <div className="flex gap-3">
-                <button onClick={() => setStep('preferences')} className="flex-1 py-3.5 rounded-2xl border border-border font-inter text-sm hover:bg-gray-50 transition-all">Back</button>
+                <button onClick={() => setStep('preferences')} className="flex-1 py-3.5 rounded-2xl border border-border text-foreground font-inter text-sm hover:bg-card-foreground/5 transition-all">{t('alerts.back')}</button>
                 <motion.button
                   whileTap={{ scale: 0.97 }}
                   onClick={() => phone.length === 10 && setShowVerify(true)}
                   disabled={phone.length !== 10}
                   className="flex-1 py-3.5 rounded-2xl bg-saffron text-[#0B1F3A] font-poppins font-bold text-sm disabled:opacity-30 saffron-glow hover:opacity-95 transition-all"
                 >
-                  Send OTP
+                  {t('alerts.sendOtp')}
                 </motion.button>
               </div>
             </motion.div>
@@ -306,10 +363,10 @@ export default function SmartAlerts() {
               >
                 <Bell size={34} className="text-[#1FA971]" />
               </motion.div>
-              <h2 className="font-poppins font-bold text-2xl text-foreground mb-1">You're all set!</h2>
-              <p className="font-inter text-sm text-muted-foreground mb-6">Tracking {selectedOffices.length} office{selectedOffices.length > 1 ? 's' : ''} for you</p>
+              <h2 className="font-poppins font-bold text-2xl text-foreground mb-1">{t('alerts.allSet')}</h2>
+              <p className="font-inter text-sm text-muted-foreground mb-6">{t('alerts.tracking')} {selectedOffices.length} {t('alerts.office')}</p>
 
-              <div className="bg-white rounded-2xl p-4 card-shadow border border-border/20 mb-6 text-left space-y-2.5">
+              <div className="bg-card rounded-2xl p-4 card-shadow border border-border/20 mb-6 text-left space-y-2.5 transition-colors">
                 {Object.entries(alertToggles).filter(([, v]) => v).map(([k]) => {
                   const type = ALERT_TYPES.find(t => t.id === k);
                   return type ? (
@@ -327,11 +384,13 @@ export default function SmartAlerts() {
                 onClick={() => { setStep('offices'); setSelectedOffices([]); setPhone(''); setShowVerify(false); }}
                 className="px-8 py-3.5 rounded-2xl bg-[#0B1F3A] text-white font-poppins font-semibold text-sm hover:opacity-90 transition-all"
               >
-                Set More Alerts
+                {t('alerts.setMore')}
               </button>
             </motion.div>
           )}
         </AnimatePresence>
+          </div>
+        </div>
       </div>
     </div>
   );

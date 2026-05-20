@@ -86,15 +86,10 @@
   * {
     @apply border-border outline-ring/50;
   }
-  html {
-    -webkit-tap-highlight-color: transparent;
-    scroll-behavior: smooth;
-    touch-action: manipulation; /* Prevents double-tap zoom glitch */
-  }
-  body {
-    @apply bg-background text-foreground font-inter;
+  html, body {
+    @apply bg-background text-foreground font-inter w-full min-h-screen m-0 p-0;
     -webkit-font-smoothing: antialiased;
-    overscroll-behavior-y: none; /* Prevents pull-to-refresh glitch on mobile */
+    scroll-behavior: smooth;
   }
   h1, h2, h3, h4, h5, h6 {
     @apply font-poppins;
@@ -135,6 +130,9 @@
 
   .hero-gradient {
     background: linear-gradient(135deg, #0B1F3A 0%, #1a3a6b 50%, #0d2845 100%);
+  }
+  .dark .hero-gradient {
+    background: linear-gradient(135deg, #1f2937 0%, #374151 50%, #111827 100%);
   }
 
   .saffron-glow {

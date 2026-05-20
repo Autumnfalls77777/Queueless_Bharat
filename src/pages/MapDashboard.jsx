@@ -9,6 +9,9 @@ import {
 import { OFFICES, CROWD_COLORS, OFFICE_TYPES } from '@/data/mockOffices';
 import CrowdBadge from '@/components/ui/CrowdBadge';
 import { SkeletonList } from '@/components/ui/SkeletonCard';
+import EmptyState from '@/components/ui/emptyState';
+import { useLanguage } from '@/context/LanguageContext';
+import { toast } from 'sonner';
 
 const FILTERS = ['All', 'Aadhaar', 'RTO', 'Bank', 'Railway', 'Hospital'];
 
@@ -44,9 +47,32 @@ function FuturisticMap({ offices, onSelect, selectedId }) {
   const crowdColors = { low: '#1FA97140', moderate: '#F5B70040', heavy: '#E6394640' };
   const crowdBorder = { low: '#1FA971', moderate: '#F5B700', heavy: '#E63946' };
 
+  const constraintsRef = useRef(null);
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    const el = constraintsRef.current;
+    if (!el) return;
+    const handleWheel = (e) => {
+      e.preventDefault();
+      if (e.deltaY < 0) setScale(s => Math.min(s + 0.1, 3));
+      else setScale(s => Math.max(s - 0.1, 0.5));
+    };
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleWheel);
+  }, []);
+
   return (
-    <div className="relative w-full h-full overflow-hidden" style={{ background: 'linear-gradient(160deg, #0d1f35 0%, #0a1628 50%, #071020 100%)' }}>
-      {/* Grid overlay */}
+    <div className="relative w-full h-full overflow-hidden" ref={constraintsRef} style={{ background: 'linear-gradient(160deg, #0d1f35 0%, #0a1628 50%, #071020 100%)' }}>
+      <motion.div 
+        drag 
+        dragConstraints={constraintsRef} 
+        dragElastic={0.2}
+        dragTransition={{ bounceStiffness: 100, bounceDamping: 10 }}
+        style={{ scale }}
+        className="w-full h-full cursor-grab active:cursor-grabbing origin-center touch-none"
+      >
+        {/* Grid overlay */}
       <svg className="absolute inset-0 w-full h-full opacity-10" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <pattern id="mapgrid" width="50" height="50" patternUnits="userSpaceOnUse">
@@ -126,12 +152,12 @@ function FuturisticMap({ offices, onSelect, selectedId }) {
               className="relative"
             >
               {/* Pulse ring */}
-              {office.crowdLevel === 'heavy' && (
-                <div
-                  className="absolute inset-0 rounded-full animate-ping opacity-50"
-                  style={{ backgroundColor: color, transform: 'scale(1.5)' }}
-                />
-              )}
+              <motion.div
+                className="absolute inset-0 rounded-full pointer-events-none z-0"
+                style={{ backgroundColor: office.crowdLevel === 'heavy' ? '#FF4500' : office.crowdLevel === 'moderate' ? '#FFB703' : '#1FA971' }}
+                animate={{ scale: [1, 2.5], opacity: [0.4, 0] }}
+                transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
+              />
               {/* Pin body */}
               <div
                 className="relative z-10 flex flex-col items-center"
@@ -163,6 +189,7 @@ function FuturisticMap({ offices, onSelect, selectedId }) {
           </motion.button>
         );
       })}
+      </motion.div>
     </div>
   );
 }
@@ -193,7 +220,7 @@ function OfficeListItem({ office, onClick }) {
           <div className="flex items-center gap-3 mt-2">
             <span className="flex items-center gap-1 text-xs font-inter text-foreground">
               <Clock size={10} className="text-muted-foreground" />
-              <span className="font-medium">{office.avgWait} min</span>
+              <span className="font-medium">{office.avgWait} {t('map.minWait')}</span>
             </span>
             <span className="flex items-center gap-1 text-xs font-inter text-muted-foreground">
               <Navigation2 size={10} />
@@ -211,6 +238,7 @@ function OfficeListItem({ office, onClick }) {
 }
 
 function OfficeBottomSheet({ office, onClose }) {
+  const { t } = useLanguage();
   const crowdConfig = CROWD_COLORS[office.crowdLevel];
   const pct = Math.round((office.currentOccupancy / office.maxCapacity) * 100);
 
@@ -220,12 +248,12 @@ function OfficeBottomSheet({ office, onClose }) {
       animate={{ y: 0 }}
       exit={{ y: '100%' }}
       transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-      className="absolute bottom-0 left-0 right-0 z-30 rounded-t-[28px] bg-white shadow-2xl"
-      style={{ maxHeight: '70vh', overflowY: 'auto' }}
+      className="absolute bottom-0 left-0 right-0 md:left-auto md:right-4 md:top-4 md:bottom-4 md:w-[400px] z-30 rounded-t-[28px] md:rounded-[28px] bg-white shadow-2xl flex flex-col border border-border/20"
+      style={{ maxHeight: '70vh' }}
     >
-      {/* Drag handle */}
-      <div className="sticky top-0 bg-white rounded-t-[28px] z-10 pt-3 pb-1">
-        <div className="flex justify-center mb-2">
+      {/* Drag handle - mobile only */}
+      <div className="sticky top-0 bg-white rounded-t-[28px] md:rounded-t-[28px] z-10 pt-3 md:pt-4 pb-1 shrink-0">
+        <div className="flex justify-center mb-2 md:hidden">
           <div className="w-10 h-1 rounded-full bg-gray-200" />
         </div>
         <div className="flex items-start justify-between px-5 pb-3 border-b border-border/30">
@@ -250,13 +278,13 @@ function OfficeBottomSheet({ office, onClose }) {
         </div>
       </div>
 
-      <div className="px-5 py-4 space-y-4">
+      <div className="px-5 py-4 space-y-4 overflow-y-auto flex-1">
         {/* Stats row */}
         <div className="grid grid-cols-3 gap-2.5">
           {[
-            { val: office.currentQueue, label: 'In Queue', color: '#FF9933' },
-            { val: `${office.avgWait}m`, label: 'Est. Wait', color: '#1FA971' },
-            { val: `${pct}%`, label: 'Capacity', color: '#4F46E5' },
+            { val: office.currentQueue, label: t('map.sheet.inQueue'), color: '#FF9933' },
+            { val: `${office.avgWait}m`, label: t('map.sheet.estWait'), color: '#1FA971' },
+            { val: `${pct}%`, label: t('map.sheet.capacity'), color: '#4F46E5' },
           ].map((s, i) => (
             <div key={i} className="bg-[#F8FAFC] rounded-2xl p-3 text-center">
               <p className="font-poppins font-bold text-xl" style={{ color: s.color }}>{s.val}</p>
@@ -268,7 +296,7 @@ function OfficeBottomSheet({ office, onClose }) {
         {/* Occupancy bar */}
         <div>
           <div className="flex justify-between mb-1.5">
-            <span className="font-inter text-xs text-muted-foreground">Occupancy</span>
+            <span className="font-inter text-xs text-muted-foreground">{t('map.sheet.occupancy')}</span>
             <span className="font-inter text-xs font-medium" style={{ color: crowdConfig.bg }}>{pct}% full</span>
           </div>
           <div className="w-full h-2 rounded-full bg-gray-100">
@@ -292,12 +320,12 @@ function OfficeBottomSheet({ office, onClose }) {
         <div className="flex gap-2.5 pb-2">
           <Link to={`/office/${office.id}`} className="flex-1">
             <button className="w-full py-3.5 rounded-2xl bg-[#0B1F3A] text-white font-poppins font-semibold text-sm hover:opacity-90 transition-opacity">
-              Full Details
+              {t('map.sheet.fullDetails')}
             </button>
           </Link>
           <Link to={`/office/${office.id}`} className="flex-1">
             <button className="w-full py-3.5 rounded-2xl bg-saffron text-[#0B1F3A] font-poppins font-bold text-sm saffron-glow hover:opacity-95 transition-opacity">
-              Book Token
+              {t('map.sheet.bookToken')}
             </button>
           </Link>
         </div>
@@ -312,8 +340,13 @@ export default function MapDashboard() {
   const [search, setSearch] = useState('');
   const [selectedOffice, setSelectedOffice] = useState(null);
   const [showList, setShowList] = useState(false);
+  const { t } = useLanguage();
+  const [showLocationPopup, setShowLocationPopup] = useState(false);
 
   useEffect(() => {
+    if (!localStorage.getItem('locationSet')) {
+      setShowLocationPopup(true);
+    }
     const t = setTimeout(() => setLoading(false), 1000);
     return () => clearTimeout(t);
   }, []);
@@ -325,7 +358,7 @@ export default function MapDashboard() {
   });
 
   return (
-    <div className="flex flex-col relative overflow-hidden" style={{ height: 'calc(100vh - 72px)' }}>
+    <div className="flex flex-col relative overflow-hidden h-[calc(100vh-80px)] md:h-[calc(100vh-120px)] w-full md:rounded-3xl shadow-xl border-0 md:border md:border-border/30">
       {/* Map area */}
       <div className="flex-1 relative">
         {loading ? (
@@ -336,7 +369,7 @@ export default function MapDashboard() {
                 transition={{ duration: 1.5, repeat: Infinity, ease: 'linear' }}
                 className="w-10 h-10 border-4 border-saffron/20 border-t-saffron rounded-full mx-auto mb-3"
               />
-              <p className="font-inter text-sm text-white/50">Loading crowd intelligence…</p>
+              <p className="font-inter text-sm text-white/50">{t('map.loading')}</p>
             </div>
           </div>
         ) : (
@@ -350,25 +383,25 @@ export default function MapDashboard() {
         {/* Floating search + filters */}
         {!loading && (
           <div className="absolute top-4 left-4 right-4 z-20 space-y-2">
-            <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-xl flex items-center gap-2 px-4 py-3">
+            <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-xl flex items-center gap-2 px-4 py-3 border border-border/20">
               <Search size={15} className="text-muted-foreground shrink-0" />
               <input
                 type="search"
-                placeholder="Search offices, cities..."
+                placeholder={t('map.search')}
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                className="flex-1 font-inter text-sm bg-transparent outline-none placeholder:text-muted-foreground"
+                className="flex-1 font-inter text-sm bg-transparent outline-none placeholder:text-muted-foreground w-full"
               />
               {search ? (
                 <button onClick={() => setSearch('')}>
-                  <X size={14} className="text-muted-foreground" />
+                  <X size={14} className="text-muted-foreground hover:text-foreground transition-colors" />
                 </button>
               ) : (
                 <Locate size={14} className="text-[#4F46E5]" />
               )}
             </div>
 
-            <div className="flex gap-2 overflow-x-auto pb-0.5">
+            <div className="flex gap-2 overflow-x-auto pb-0.5 no-scrollbar">
               {FILTERS.map(f => (
                 <motion.button
                   key={f}
@@ -380,7 +413,7 @@ export default function MapDashboard() {
                       : 'bg-white/90 text-foreground shadow-sm backdrop-blur-sm'
                   }`}
                 >
-                  {f}
+                  {f === 'All' ? t('map.filters.all') : t(`category.${f}`)}
                 </motion.button>
               ))}
             </div>
@@ -391,9 +424,9 @@ export default function MapDashboard() {
         {!loading && (
           <div className="absolute top-32 right-4 z-20 bg-white/90 backdrop-blur-sm rounded-2xl p-2.5 shadow-lg space-y-1.5">
             {[
-              { color: '#1FA971', label: 'Low' },
-              { color: '#F5B700', label: 'Moderate' },
-              { color: '#E63946', label: 'Crowded' },
+              { color: '#1FA971', label: t('map.legend.low') },
+              { color: '#F5B700', label: t('map.legend.moderate') },
+              { color: '#E63946', label: t('map.legend.crowded') },
             ].map(l => (
               <div key={l.label} className="flex items-center gap-1.5">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: l.color }} />
@@ -412,7 +445,7 @@ export default function MapDashboard() {
             style={{ background: 'linear-gradient(135deg, #0B1F3A, #1a3a6b)' }}
           >
             <Users size={15} className="text-white" />
-            <span className="text-white">{filteredOffices.length} Offices</span>
+            <span className="text-white">{filteredOffices.length} {t('map.bottom.offices')}</span>
             <ChevronRight size={14} className="text-white/60" />
           </motion.button>
         )}
@@ -435,17 +468,16 @@ export default function MapDashboard() {
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-              className="absolute bottom-0 left-0 right-0 bg-white rounded-t-[28px] shadow-2xl z-30"
-              style={{ maxHeight: '72vh', overflowY: 'auto' }}
+              className="absolute bottom-0 left-0 right-0 md:left-auto md:right-4 md:top-4 md:bottom-4 md:w-[400px] bg-white rounded-t-[28px] md:rounded-[28px] shadow-2xl z-30 flex flex-col border border-border/20"
             >
-              <div className="sticky top-0 bg-white rounded-t-[28px] z-10">
-                <div className="flex justify-center pt-3 pb-1">
+              <div className="sticky top-0 bg-white rounded-t-[28px] md:rounded-t-[28px] z-10 shrink-0">
+                <div className="flex justify-center pt-3 pb-1 md:hidden">
                   <div className="w-10 h-1 rounded-full bg-gray-200" />
                 </div>
-                <div className="flex items-center justify-between px-5 py-3 border-b border-border/30">
+                <div className="flex items-center justify-between px-5 py-4 border-b border-border/30">
                   <div>
-                    <h3 className="font-poppins font-bold text-base">Nearby Offices</h3>
-                    <p className="font-inter text-xs text-muted-foreground">{filteredOffices.length} found</p>
+                    <h3 className="font-poppins font-bold text-base">{t('map.bottom.nearby')}</h3>
+                    <p className="font-inter text-xs text-muted-foreground">{filteredOffices.length} {t('map.bottom.found')}</p>
                   </div>
                   <button
                     onClick={() => setShowList(false)}
@@ -456,23 +488,83 @@ export default function MapDashboard() {
                 </div>
               </div>
 
-              {loading ? (
-                <div className="p-4"><SkeletonList count={3} /></div>
-              ) : filteredOffices.length === 0 ? (
-                <div className="py-12 text-center">
-                  <MapPin size={32} className="text-muted-foreground/30 mx-auto mb-2" />
-                  <p className="font-inter text-sm text-muted-foreground">No offices found</p>
-                </div>
-              ) : (
-                filteredOffices.map(office => (
-                  <OfficeListItem
-                    key={office.id}
-                    office={office}
-                    onClick={() => { setSelectedOffice(office); setShowList(false); }}
+              <div className="overflow-y-auto flex-1 pb-4">
+                {loading ? (
+                  <div className="p-4"><SkeletonList count={3} /></div>
+                ) : filteredOffices.length === 0 ? (
+                  <EmptyState 
+                    icon="📍" 
+                    title={t('map.empty.title')} 
+                    description={t('map.empty.desc')} 
                   />
-                ))
-              )}
+                ) : (
+                  filteredOffices.map(office => (
+                    <OfficeListItem
+                      key={office.id}
+                      office={office}
+                      onClick={() => { setSelectedOffice(office); setShowList(false); }}
+                    />
+                  ))
+                )}
+              </div>
             </motion.div>
+          )}
+        </AnimatePresence>
+        {/* Location Popup */}
+        <AnimatePresence>
+          {showLocationPopup && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0B1F3A]/60 backdrop-blur-sm p-4">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                className="bg-white rounded-3xl p-6 md:p-8 shadow-2xl max-w-sm w-full border border-border/20 text-center"
+              >
+                <div className="mb-6">
+                  <div className="w-16 h-16 bg-[#1FA971]/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <MapPin size={32} color="#1FA971" />
+                  </div>
+                  <h2 className="font-poppins font-bold text-xl text-foreground mb-2">{t('map.locationPopup.title')}</h2>
+                  <p className="font-inter text-sm text-muted-foreground">{t('map.locationPopup.desc')}</p>
+                </div>
+                
+                <div className="flex flex-col gap-3">
+                  <button
+                    onClick={() => {
+                      if (navigator.geolocation) {
+                        navigator.geolocation.getCurrentPosition(
+                          () => {
+                            toast.success("Location loaded successfully!");
+                            localStorage.setItem('locationSet', 'true');
+                            setShowLocationPopup(false);
+                          },
+                          () => {
+                            toast.error("Location access denied.");
+                            localStorage.setItem('locationSet', 'true');
+                            setShowLocationPopup(false);
+                          }
+                        );
+                      } else {
+                        localStorage.setItem('locationSet', 'true');
+                        setShowLocationPopup(false);
+                      }
+                    }}
+                    className="w-full py-3.5 rounded-2xl bg-[#0B1F3A] text-white font-poppins font-semibold text-sm shadow-md hover:opacity-90 transition-opacity"
+                  >
+                    {t('map.locationPopup.allow')}
+                  </button>
+                  <button
+                    onClick={() => {
+                      localStorage.setItem('locationSet', 'true');
+                      setShowLocationPopup(false);
+                    }}
+                    className="w-full py-3.5 rounded-2xl bg-white border border-border/50 text-foreground font-poppins font-semibold text-sm hover:bg-gray-50 transition-colors"
+                  >
+                    {t('map.locationPopup.enterManually')}
+                  </button>
+                </div>
+              </motion.div>
+            </div>
           )}
         </AnimatePresence>
       </div>

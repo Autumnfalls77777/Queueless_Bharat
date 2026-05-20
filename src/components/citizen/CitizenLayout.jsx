@@ -1,17 +1,21 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import BottomTabBar from './BottomTabBar';
 
 const NO_PADDING_ROUTES = ['/map'];
-// All other routes get pb-24 to clear the bottom nav
 
 export default function CitizenLayout() {
   const location = useLocation();
   const noPadding = NO_PADDING_ROUTES.includes(location.pathname);
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
   return (
-    <div className="min-h-screen bg-background relative w-full">
+    <div className="min-h-screen bg-background relative w-full overflow-x-hidden md:overflow-x-visible flex flex-col">
+      <BottomTabBar />
       <AnimatePresence mode="wait">
         <motion.main
           key={location.pathname}
@@ -19,12 +23,11 @@ export default function CitizenLayout() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.25, ease: 'easeOut' }}
-          className={noPadding ? '' : 'pb-24'}
+          className={`flex-1 w-full max-w-7xl mx-auto ${noPadding ? '' : 'pb-24 md:pb-8 md:pt-24'}`}
         >
           <Outlet />
         </motion.main>
       </AnimatePresence>
-      <BottomTabBar />
     </div>
   );
 }

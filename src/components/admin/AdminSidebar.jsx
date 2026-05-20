@@ -67,7 +67,7 @@ export default function AdminSidebar() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="font-inter text-sm font-medium whitespace-nowrap"
+                    className="font-inter text-sm font-medium whitespace-nowrap text-current"
                   >
                     {label}
                   </motion.span>

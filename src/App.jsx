@@ -7,6 +7,8 @@ import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import { AccessibilityProvider } from '@/context/AccessibilityContext';
+import { LanguageProvider } from '@/context/LanguageContext';
+import LanguagePopup from '@/components/ui/LanguagePopup';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import ProtectedRoute from '@/components/ProtectedRoute';
 
@@ -21,11 +23,13 @@ const OfficeDetail = React.lazy(() => import('@/pages/OfficeDetail'));
 const Analytics = React.lazy(() => import('@/pages/Analytics'));
 const SmartAlerts = React.lazy(() => import('@/pages/SmartAlerts'));
 const Profile = React.lazy(() => import('@/pages/Profile'));
+const CitizenAuth = React.lazy(() => import('@/pages/CitizenAuth'));
 
 // Lazy load Admin Pages
 const AdminDashboard = React.lazy(() => import('@/pages/admin/AdminDashboard'));
 const AdminQueue = React.lazy(() => import('@/pages/admin/AdminQueue'));
 const AdminAnalytics = React.lazy(() => import('@/pages/admin/AdminAnalytics'));
+const Login = React.lazy(() => import('@/pages/Login'));
 
 const LoadingFallback = () => (
   <div className="fixed inset-0 flex items-center justify-center bg-background">
@@ -62,10 +66,14 @@ const AuthenticatedApp = () => {
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/alerts" element={<SmartAlerts />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/auth" element={<CitizenAuth />} />
           <Route path="/office/:id" element={<OfficeDetail />} />
         </Route>
 
-        {/* Admin Routes - Protected for Admin Role */}
+        {/* Auth Routes */}
+        <Route path="/login" element={<Login />} />
+
+        {/* Admin Routes (Protected - Requires 'admin' role) */}
         <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminDashboard />} />
@@ -85,12 +93,15 @@ function App() {
     <ErrorBoundary>
       <AuthProvider>
         <QueryClientProvider client={queryClientInstance}>
-          <AccessibilityProvider>
-            <Router>
-              <AuthenticatedApp />
-            </Router>
-            <Toaster />
-          </AccessibilityProvider>
+          <LanguageProvider>
+            <AccessibilityProvider>
+              <Router>
+                <AuthenticatedApp />
+                <LanguagePopup />
+              </Router>
+              <Toaster />
+            </AccessibilityProvider>
+          </LanguageProvider>
         </QueryClientProvider>
       </AuthProvider>
     </ErrorBoundary>

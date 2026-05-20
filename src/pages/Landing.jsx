@@ -8,11 +8,12 @@ import {
 } from 'lucide-react';
 import { OFFICES, CROWD_COLORS } from '@/data/mockOffices';
 import CrowdBadge from '@/components/ui/CrowdBadge';
+import { useLanguage } from '@/context/LanguageContext';
 
 const AI_INSIGHTS = [
-  { icon: CheckCircle2, color: '#1FA971', bg: '#D1FAE5', text: 'Best time to visit Aadhaar office is 10–11:30 AM today', type: 'good' },
-  { icon: AlertTriangle, color: '#E63946', bg: '#FEE2E2', text: 'RTO Mumbai currently overloaded — avoid till 3 PM', type: 'warn' },
-  { icon: TrendingUp, color: '#FF9933', bg: '#FEF3C7', text: 'Passport Seva Kendra has only 15 in queue right now', type: 'info' },
+  { id: 'insight1', icon: CheckCircle2, color: '#1FA971', bg: '#D1FAE5', textKey: 'landing.insight1', type: 'good' },
+  { id: 'insight2', icon: AlertTriangle, color: '#E63946', bg: '#FEE2E2', textKey: 'landing.insight2', type: 'warn' },
+  { id: 'insight3', icon: TrendingUp, color: '#FF9933', bg: '#FEF3C7', textKey: 'landing.insight3', type: 'info' },
 ];
 
 const QUICK_ACTIONS = [
@@ -23,6 +24,7 @@ const QUICK_ACTIONS = [
 ];
 
 function SmartHeroCard({ office }) {
+  const { t } = useLanguage();
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setTick(p => p + 1), 5000);
@@ -37,7 +39,7 @@ function SmartHeroCard({ office }) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.2 }}
-      className="mx-4 rounded-3xl overflow-hidden"
+      className="rounded-3xl overflow-hidden shadow-lg h-full flex flex-col"
       style={{ background: 'linear-gradient(135deg, #0B1F3A 0%, #1a3a6b 100%)' }}
     >
       <div className="p-5">
@@ -45,7 +47,7 @@ function SmartHeroCard({ office }) {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <div className="w-1.5 h-1.5 rounded-full bg-[#1FA971] pulse-green" />
-              <span className="font-inter text-xs text-white/50 uppercase tracking-wider">Nearest Office</span>
+              <span className="font-inter text-xs text-white/50 uppercase tracking-wider">{t('landing.nearestOffice')}</span>
             </div>
             <h3 className="font-poppins font-bold text-white text-base leading-tight">{office.name}</h3>
             <p className="font-inter text-xs text-white/50 mt-0.5">{office.city} • {office.distance}</p>
@@ -55,9 +57,9 @@ function SmartHeroCard({ office }) {
 
         <div className="grid grid-cols-3 gap-3 mb-4">
           {[
-            { val: office.currentQueue, label: 'In Queue', icon: Users, color: '#FF9933' },
-            { val: `${office.avgWait}m`, label: 'Wait', icon: Clock, color: '#1FA971' },
-            { val: `${occupancyPct}%`, label: 'Capacity', icon: Activity, color: '#60A5FA' },
+            { val: office.currentQueue, label: t('landing.inQueue'), icon: Users, color: '#FF9933' },
+            { val: `${office.avgWait}m`, label: t('landing.wait'), icon: Clock, color: '#1FA971' },
+            { val: `${occupancyPct}%`, label: t('landing.capacity'), icon: Activity, color: '#60A5FA' },
           ].map((m, i) => (
             <div key={i} className="bg-white/8 rounded-2xl p-3 text-center backdrop-blur-sm border border-white/5">
               <m.icon size={14} style={{ color: m.color }} className="mx-auto mb-1" />
@@ -69,12 +71,12 @@ function SmartHeroCard({ office }) {
 
         <div className="bg-white/6 rounded-2xl p-3 mb-4 flex items-start gap-2 border border-white/5">
           <Sparkles size={13} className="text-saffron shrink-0 mt-0.5" />
-          <p className="font-inter text-xs text-white/70 leading-relaxed">{office.aiPrediction}</p>
+          <p className="font-inter text-xs text-white/70 leading-relaxed">{office.aiPredictionKey ? t(office.aiPredictionKey) : office.aiPrediction}</p>
         </div>
 
         <div className="mb-1">
           <div className="flex justify-between mb-1.5">
-            <span className="font-inter text-xs text-white/40">Occupancy</span>
+            <span className="font-inter text-xs text-white/40">{t('landing.occupancy')}</span>
             <span className="font-inter text-xs font-medium" style={{ color: crowdColor.bg }}>{occupancyPct}%</span>
           </div>
           <div className="w-full h-1.5 rounded-full bg-white/10">
@@ -89,8 +91,8 @@ function SmartHeroCard({ office }) {
         </div>
 
         <Link to={`/office/${office.id}`} className="block mt-4">
-          <button className="w-full py-3 rounded-2xl bg-saffron text-[#0B1F3A] font-poppins font-bold text-sm saffron-glow active:scale-[0.98] transition-all">
-            Book Token Now <ArrowRight className="inline ml-1" size={14} />
+          <button className="w-full py-3 rounded-2xl bg-[#FF9933] text-white font-poppins font-bold text-sm shadow-md hover:bg-[#e68a2e] active:scale-[0.98] transition-all flex items-center justify-center">
+            {t('landing.bookToken')} <ArrowRight className="ml-1" size={16} />
           </button>
         </Link>
       </div>
@@ -106,8 +108,8 @@ function NearbyCard({ office, delay }) {
       animate={{ opacity: 1, x: 0 }}
       transition={{ delay }}
     >
-      <Link to={`/office/${office.id}`}>
-        <div className="w-44 bg-white rounded-2xl p-4 card-shadow border border-border/30 active:scale-[0.97] transition-transform">
+      <Link to={`/office/${office.id}`} className="block h-full">
+        <div className="w-44 md:w-full h-full bg-white rounded-2xl p-4 card-shadow border border-border/30 hover:border-[#0B1F3A]/20 hover:shadow-xl transition-all">
           <div className="flex items-center justify-between mb-3">
             <CrowdBadge level={office.crowdLevel} size="xs" pulse={office.crowdLevel !== 'low'} />
             <span className={`font-inter text-xs flex items-center gap-0.5 ${trendUp ? 'text-red-500' : 'text-emerald-600'}`}>
@@ -135,6 +137,7 @@ export default function Landing() {
   const [liveTime, setLiveTime] = useState(new Date());
   const [insightIdx, setInsightIdx] = useState(0);
   const nearestOffice = OFFICES[0];
+  const { t } = useLanguage();
 
   useEffect(() => {
     const timer = setInterval(() => setLiveTime(new Date()), 30000);
@@ -147,30 +150,39 @@ export default function Landing() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F0F4F8]">
+    <div className="w-full pb-8 flex flex-col gap-6 md:gap-8">
       {/* Smart Header */}
       <motion.div
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="px-5 pt-12 pb-4 hero-gradient"
+        className="px-4 md:px-8 py-6 md:py-10 md:rounded-3xl hero-gradient shadow-lg md:mx-4 lg:mx-8 md:mt-6 relative overflow-hidden transition-colors"
       >
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="font-inter text-xs text-white/40 mb-0.5">
-              {liveTime.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}
-            </p>
-            <h1 className="font-poppins font-bold text-white text-xl leading-none">
-              Queue-less <span className="text-saffron">BHARAT</span>
+        <div 
+          className="absolute inset-0 z-0 opacity-50 pointer-events-none"
+          style={{
+            backgroundImage: 'url(/map_bg.png)',
+            backgroundPosition: 'right center',
+            backgroundSize: 'cover',
+            backgroundRepeat: 'no-repeat',
+            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, transparent 10%, black 100%)',
+            maskImage: 'linear-gradient(to right, transparent 0%, transparent 10%, black 100%)'
+          }}
+        />
+        <div className="relative z-10 flex items-center justify-between">
+          <div className="flex-1">
+            <p className="font-inter text-xs text-white/50 mb-1">{liveTime.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</p>
+            <h1 className="font-poppins font-extrabold text-white text-3xl md:text-5xl tracking-tight leading-none mb-3">
+              Queue-less BHARAT <span className="text-saffron">{t('landing.subtitle')}</span>
             </h1>
           </div>
           <div className="flex items-center gap-2.5">
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#1FA971]/20 border border-[#1FA971]/30">
               <div className="w-1.5 h-1.5 rounded-full bg-[#1FA971] pulse-green" />
-              <span className="font-inter text-xs text-[#1FA971] font-medium">Live</span>
+              <span className="font-inter text-xs text-[#1FA971] font-medium">{t('landing.live')}</span>
             </div>
             <Link to="/profile">
-              <div className="w-9 h-9 rounded-full bg-saffron/20 border border-saffron/30 flex items-center justify-center">
-                <Users size={16} className="text-saffron" />
+              <div className="w-9 h-9 rounded-full overflow-hidden border-2 border-white/20 hover:border-white/40 transition-colors">
+                <img src="https://ui-avatars.com/api/?name=User&background=FF9933&color=fff" alt="Profile" className="w-full h-full object-cover" />
               </div>
             </Link>
           </div>
@@ -192,22 +204,23 @@ export default function Landing() {
                 style: { color: AI_INSIGHTS[insightIdx].color },
                 className: 'shrink-0'
               })}
-              <span className="font-inter text-xs text-white/70 line-clamp-1">{AI_INSIGHTS[insightIdx].text}</span>
+              <span className="font-inter text-xs text-white/70 line-clamp-1">{t(AI_INSIGHTS[insightIdx].textKey)}</span>
               <Brain size={11} className="text-saffron shrink-0 ml-auto" />
             </motion.div>
           </AnimatePresence>
         </div>
       </motion.div>
 
-      {/* Smart Hero Queue Card */}
-      <div className="mt-4">
-        <SmartHeroCard office={nearestOffice} />
-      </div>
+      {/* Main Content Grid for Desktop */}
+      <div className="px-4 md:px-8 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        {/* Left Column: Hero Card & Actions */}
+        <div className="lg:col-span-7 flex flex-col gap-6">
+          <SmartHeroCard office={nearestOffice} />
 
-      {/* Quick Actions */}
-      <div className="px-4 mt-5">
-        <div className="grid grid-cols-4 gap-3">
-          {QUICK_ACTIONS.map((action, i) => (
+          {/* Quick Actions */}
+          <div className="grid grid-cols-4 gap-3 md:gap-4">
+            {QUICK_ACTIONS.map((action, i) => (
             <motion.div
               key={i}
               initial={{ opacity: 0, y: 12 }}
@@ -222,69 +235,72 @@ export default function Landing() {
                   >
                     <action.icon size={20} style={{ color: action.color }} />
                   </div>
-                  <span className="font-inter text-xs text-foreground font-medium text-center leading-tight">{action.label}</span>
+                  <span className="font-inter text-xs text-foreground font-medium text-center leading-tight">{t(`landing.quickActions.${action.label === 'Book Token' ? 'book' : action.label === 'Near Me' ? 'nearMe' : action.label.toLowerCase()}`)}</span>
                 </div>
               </Link>
             </motion.div>
           ))}
+          </div>
+        </div>
+
+        {/* Right Column: AI Recommendations */}
+        <div className="lg:col-span-5 flex flex-col gap-4">
+          <div className="flex items-center gap-2 mb-1">
+            <div className="w-8 h-8 rounded-xl bg-[#0B1F3A] flex items-center justify-center shadow-md">
+              <Brain size={16} color="#FF9933" />
+            </div>
+            <h3 className="font-poppins font-bold text-foreground text-lg">{t('landing.aiInsights')}</h3>
+          </div>
+          <div className="flex flex-col gap-3">
+            {AI_INSIGHTS.map((insight, i) => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, x: 12 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.08 }}
+                className="flex items-start gap-3 p-4 bg-white rounded-2xl card-shadow border border-border/30 hover:border-[#0B1F3A]/20 transition-all hover:shadow-lg"
+              >
+                <div
+                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm"
+                  style={{ backgroundColor: insight.bg }}
+                >
+                  <insight.icon size={18} style={{ color: insight.color }} />
+                </div>
+                <p className="font-inter text-sm md:text-base text-foreground/80 leading-relaxed font-medium">{t(insight.textKey)}</p>
+              </motion.div>
+            ))}
+          </div>
         </div>
       </div>
 
       {/* Live Nearby Offices */}
-      <div className="mt-6">
-        <div className="flex items-center justify-between px-4 mb-3">
+      <div className="px-4 md:px-8 lg:px-12 mt-2 md:mt-4">
+        <div className="flex items-center justify-between mb-4">
           <div>
-            <h3 className="font-poppins font-semibold text-foreground text-base">Live Near You</h3>
+            <h3 className="font-poppins font-semibold text-foreground text-base">{t('landing.liveNearYou')}</h3>
             <p className="font-inter text-xs text-muted-foreground">
-              Updated {liveTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              {t('landing.updated')} {liveTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </p>
           </div>
-          <Link to="/map" className="flex items-center gap-1 text-xs font-inter text-saffron font-medium">
-            See map <ChevronRight size={12} />
+          <Link to="/map" className="flex items-center gap-1 text-sm font-inter text-saffron font-semibold hover:text-[#FF9933]/80 transition-colors">
+            {t('landing.seeMap')} <ChevronRight size={14} />
           </Link>
         </div>
-        <div className="flex gap-3 overflow-x-auto pb-2 pl-4 pr-4 snap-x snap-mandatory">
+        
+        {/* On desktop, show grid. On mobile, keep scrolling list */}
+        <div className="flex md:grid md:grid-cols-3 lg:grid-cols-4 gap-4 overflow-x-auto pb-4 snap-x snap-mandatory">
           {OFFICES.map((office, i) => (
             <div key={office.id} className="snap-start shrink-0">
-              <NearbyCard office={office} delay={0.1 + i * 0.07} />
+              <NearbyCard office={office} delay={0.1 + i * 0.05} />
             </div>
           ))}
         </div>
       </div>
 
-      {/* AI Recommendations */}
-      <div className="px-4 mt-6">
-        <div className="flex items-center gap-2 mb-3">
-          <div className="w-7 h-7 rounded-xl bg-[#0B1F3A] flex items-center justify-center">
-            <Brain size={14} className="text-saffron" />
-          </div>
-          <h3 className="font-poppins font-semibold text-foreground text-base">AI Recommendations</h3>
-        </div>
-        <div className="space-y-2.5">
-          {AI_INSIGHTS.map((insight, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, x: -12 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: i * 0.08 }}
-              className="flex items-start gap-3 p-3.5 bg-white rounded-2xl card-shadow border border-border/30"
-            >
-              <div
-                className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-                style={{ backgroundColor: insight.bg }}
-              >
-                <insight.icon size={15} style={{ color: insight.color }} />
-              </div>
-              <p className="font-inter text-sm text-foreground/80 leading-relaxed">{insight.text}</p>
-            </motion.div>
-          ))}
-        </div>
-      </div>
-
-      {/* Alert CTA */}
-      <div className="px-4 mt-6 mb-2">
-        <Link to="/alerts">
+      {/* Bottom Section: Alerts & Admin */}
+      <div className="px-4 md:px-8 lg:px-12 grid grid-cols-1 md:grid-cols-2 gap-6 mt-2">
+        <Link to="/alerts" className="block h-full">
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -294,38 +310,20 @@ export default function Landing() {
             <div className="absolute top-0 right-0 w-28 h-28 rounded-full bg-saffron/10 blur-2xl" />
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-poppins font-bold text-white text-base mb-1">Set Smart Alerts</p>
-                <p className="font-inter text-white/60 text-xs">Get notified when queue drops</p>
+                <p className="font-poppins font-bold text-white text-base mb-1">{t('landing.smartAlerts')}</p>
+                <p className="font-inter text-white/60 text-xs">{t('landing.smartAlertsDesc')}</p>
               </div>
-              <div className="w-12 h-12 rounded-2xl bg-saffron/20 border border-saffron/30 flex items-center justify-center shrink-0">
-                <Bell size={22} className="text-saffron" />
+              <div className="w-12 h-12 rounded-2xl bg-[#ffffff] border border-white/20 flex items-center justify-center shrink-0 shadow-lg">
+                <Bell size={22} color="#0B1F3A" className="fill-[#0B1F3A]" />
               </div>
             </div>
             <div className="mt-4 flex items-center gap-2">
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-saffron text-[#0B1F3A] font-poppins font-semibold text-xs">
-                Enable Now <ArrowRight size={11} className="inline" />
+              <div className="flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#ffffff] text-[#0B1F3A] font-poppins font-bold text-sm shadow-xl hover:scale-105 transition-transform">
+                {t('landing.enableNow')} <ArrowRight size={14} className="inline" />
               </div>
-              <span className="font-inter text-xs text-white/40">Free · No signup needed</span>
+              <span className="font-inter text-xs text-white/50">{t('landing.freeNoSignup')}</span>
             </div>
           </motion.div>
-        </Link>
-      </div>
-
-      {/* Admin Entry */}
-      <div className="px-4 pb-4">
-        <Link to="/admin">
-          <div className="flex items-center justify-between p-4 bg-white rounded-2xl card-shadow border border-border/30">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#0B1F3A] flex items-center justify-center">
-                <Eye size={16} className="text-saffron" />
-              </div>
-              <div>
-                <p className="font-poppins font-semibold text-sm text-foreground">Admin Dashboard</p>
-                <p className="font-inter text-xs text-muted-foreground">Office staff tools</p>
-              </div>
-            </div>
-            <ChevronRight size={16} className="text-muted-foreground" />
-          </div>
         </Link>
       </div>
     </div>

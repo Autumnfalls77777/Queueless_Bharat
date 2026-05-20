@@ -19,8 +19,8 @@ export default function ProtectedRoute({ allowedRoles, fallback = <DefaultFallba
     }
   }, [authChecked, isLoadingAuth, checkUserAuth]);
 
-  if (!config.enableAuth) {
-    // If auth is disabled globally via config, bypass protection
+  // If a specific role is required (like admin), ALWAYS enforce auth
+  if (!config.enableAuth && !allowedRoles) {
     return <Outlet />;
   }
 

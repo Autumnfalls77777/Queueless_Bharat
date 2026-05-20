@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useLanguage } from '@/context/LanguageContext';
 import { motion } from 'framer-motion';
 import {
   User, Bell, MapPin, Clock, Bookmark, Shield, ChevronRight,
@@ -34,31 +35,43 @@ function StatBadge({ value, label, color }) {
 }
 
 export default function Profile() {
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
   const [isGuest] = useState(true);
 
+  const toggleDarkMode = () => {
+    const isDark = !darkMode;
+    setDarkMode(isDark);
+    if (isDark) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  };
+
+  const { t } = useLanguage();
+
   return (
-    <div className="bg-[#F0F4F8] min-h-screen">
+    <div className="w-full pb-12 flex flex-col items-center">
       {/* Header */}
-      <div className="hero-gradient px-5 pt-12 pb-8 relative overflow-hidden">
+      <div className="w-full max-w-7xl hero-gradient px-4 md:px-8 py-6 md:py-10 md:rounded-3xl shadow-lg md:mx-4 lg:mx-8 relative overflow-hidden mb-6 md:mt-6 transition-colors">
         <div className="absolute top-0 right-0 w-40 h-40 rounded-full bg-saffron/10 blur-3xl pointer-events-none" />
 
         <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-4">
               <div className="relative">
-                <div className="w-16 h-16 rounded-2xl bg-saffron/20 border-2 border-saffron/40 flex items-center justify-center">
-                  <User size={28} className="text-saffron" />
+                <div className="w-16 h-16 rounded-full border-2 border-white/20 hover:border-white/40 transition-colors flex items-center justify-center overflow-hidden">
+                  <img src="https://ui-avatars.com/api/?name=User&background=FF9933&color=fff" alt="Avatar" className="w-full h-full object-cover" />
                 </div>
                 {isGuest && (
                   <div className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-full bg-white text-[9px] font-poppins font-semibold text-[#0B1F3A]">
-                    Guest
+                    {t('profile.guestUser') === 'Guest User' ? 'Guest' : 'अतिथि'}
                   </div>
                 )}
               </div>
               <div>
-                <h2 className="font-poppins font-bold text-white text-lg">Guest User</h2>
-                <p className="font-inter text-white/50 text-xs mt-0.5">Login to personalize</p>
+                <h2 className="font-poppins font-bold text-white text-lg">{t('profile.guestUser')}</h2>
+                <p className="font-inter text-white/50 text-xs mt-0.5">{t('profile.loginToPersonalize')}</p>
               </div>
             </div>
             <button className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center border border-white/10">
@@ -68,60 +81,62 @@ export default function Profile() {
 
           {/* Stats row */}
           <div className="mt-5 bg-white/8 rounded-2xl p-4 border border-white/8 flex items-center divide-x divide-white/10">
-            <StatBadge value="3" label="Saved Offices" color="#FF9933" />
-            <StatBadge value="8" label="Tokens Booked" color="#1FA971" />
-            <StatBadge value="2h" label="Time Saved" color="#60A5FA" />
+            <StatBadge value="3" label={t('profile.savedOffices')} color="#FF9933" />
+            <StatBadge value="8" label={t('profile.tokensBooked')} color="#1FA971" />
+            <StatBadge value="2h" label={t('profile.timeSaved')} color="#60A5FA" />
           </div>
         </motion.div>
       </div>
 
-      <div className="px-4 -mt-4 space-y-4 pb-8">
-        {/* Login CTA for guest */}
-        {isGuest && (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-2xl p-4 card-shadow border border-saffron/20"
-          >
+      <div className="w-full max-w-7xl px-4 pb-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-8 flex flex-col gap-6">
+            {/* Login CTA for guest */}
+            {isGuest && (
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="bg-card rounded-2xl p-4 card-shadow border border-saffron/20 transition-colors"
+              >
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-2xl bg-saffron/15 flex items-center justify-center shrink-0">
                 <Zap size={18} className="text-saffron" />
               </div>
               <div className="flex-1">
-                <p className="font-poppins font-semibold text-sm text-foreground">Unlock Full Experience</p>
+                <p className="font-poppins font-semibold text-sm text-foreground">{t('profile.unlockFullExperience')}</p>
                 <p className="font-inter text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                  Login to save offices, get personalized alerts & track token history
+                  {t('profile.unlockDesc')}
                 </p>
               </div>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2.5">
-              <button className="py-3 rounded-xl bg-[#0B1F3A] text-white font-poppins font-semibold text-sm hover:opacity-90 transition-all flex items-center justify-center gap-1.5">
+              <Link to="/auth" className="py-3 rounded-xl bg-[#0B1F3A] text-white font-poppins font-semibold text-sm hover:opacity-90 transition-all flex items-center justify-center gap-1.5">
                 <LogIn size={14} />
-                Sign In
-              </button>
-              <button className="py-3 rounded-xl border-2 border-saffron text-[#0B1F3A] font-poppins font-semibold text-sm hover:bg-saffron/10 transition-all">
-                Sign Up
-              </button>
+                {t('profile.signIn')}
+              </Link>
+              <Link to="/auth" className="py-3 rounded-xl border-2 border-saffron text-[#0B1F3A] font-poppins font-semibold text-sm hover:bg-saffron/10 transition-all flex items-center justify-center">
+                {t('profile.signUp')}
+              </Link>
             </div>
             <button className="w-full mt-2 py-2 text-center font-inter text-xs text-muted-foreground hover:text-foreground transition-colors">
-              Continue as Guest →
+              {t('profile.continueAsGuest')} →
             </button>
           </motion.div>
         )}
 
-        {/* Saved Offices */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="bg-white rounded-2xl card-shadow border border-border/20"
-        >
+            {/* Saved Offices */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+              className="bg-card rounded-2xl card-shadow border border-border/20 transition-colors"
+            >
           <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-border/20">
             <div className="flex items-center gap-2">
               <Bookmark size={15} className="text-[#4F46E5]" />
-              <span className="font-poppins font-semibold text-sm">Saved Offices</span>
+              <span className="font-poppins font-semibold text-sm">{t('profile.savedOffices')}</span>
             </div>
-            <Link to="/map" className="text-xs font-inter text-saffron">View all</Link>
+            <Link to="/map" className="text-xs font-inter text-saffron">{t('profile.viewAll')}</Link>
           </div>
           {SAVED_OFFICES.map((office, i) => (
             <Link key={office.id} to={`/office/${office.id}`}>
@@ -130,8 +145,8 @@ export default function Profile() {
                   {['🪪', '🏦', '🚂'][i]}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-inter font-medium text-sm text-foreground truncate">{office.name}</p>
-                  <p className="font-inter text-xs text-muted-foreground">{office.city} • {office.distance}</p>
+                  <p className="font-inter font-medium text-sm text-foreground truncate">{t(`office.${office.name.replace(/\s+/g, '')}`) || office.name}</p>
+                  <p className="font-inter text-xs text-muted-foreground">{t(`city.${office.city.replace(/\s+/g, '')}`) || office.city} • {office.distance}</p>
                 </div>
                 <CrowdBadge level={office.crowdLevel} size="xs" />
               </div>
@@ -139,53 +154,56 @@ export default function Profile() {
           ))}
         </motion.div>
 
-        {/* Recent Tokens */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15 }}
-          className="bg-white rounded-2xl card-shadow border border-border/20"
-        >
+            {/* Recent Tokens */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.15 }}
+              className="bg-card rounded-2xl card-shadow border border-border/20 transition-colors"
+            >
           <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-border/20">
             <div className="flex items-center gap-2">
               <Ticket size={15} className="text-[#FF9933]" />
-              <span className="font-poppins font-semibold text-sm">Recent Tokens</span>
+              <span className="font-poppins font-semibold text-sm">{t('profile.recentTokens')}</span>
             </div>
           </div>
           {RECENT_TOKENS.map((token, i) => (
-            <div key={token.id} className={`flex items-center gap-3 px-4 py-3 ${i < RECENT_TOKENS.length - 1 ? 'border-b border-border/20' : ''}`}>
-              <div className="w-9 h-9 rounded-xl bg-[#D1FAE5] flex items-center justify-center shrink-0">
-                <CheckCircle2 size={16} className="text-[#1FA971]" />
+            <Link key={token.id} to={`/office/${token.id}`}>
+              <div className={`flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 transition-colors ${i < RECENT_TOKENS.length - 1 ? 'border-b border-border/20' : ''}`}>
+                <div className="w-8 h-8 rounded-full bg-[#1FA971]/10 flex items-center justify-center shrink-0">
+                  <CheckCircle2 size={16} className="text-[#1FA971]" />
+                </div>
+                <div className="flex-1">
+                  <p className="font-poppins font-semibold text-sm text-foreground">{t(`office.${token.office.replace(/\s+/g, '')}`) || token.office}</p>
+                  <p className="font-inter text-xs text-muted-foreground mt-0.5">{t(`service.${token.service.replace(/\s+/g, '')}`) || token.service} • {t(`date.${token.date.replace(/\s+/g, '')}`) || token.date}</p>
+                </div>
+                <span className="font-inter text-xs font-medium text-muted-foreground">{token.id}</span>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-inter font-medium text-sm text-foreground truncate">{token.office}</p>
-                <p className="font-inter text-xs text-muted-foreground">{token.service} • {token.date}</p>
-              </div>
-              <span className="font-inter text-xs text-muted-foreground shrink-0">{token.id}</span>
-            </div>
-          ))}
-        </motion.div>
-
-        {/* Preferences */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="bg-white rounded-2xl card-shadow border border-border/20"
-        >
-          <div className="px-4 pt-4 pb-3 border-b border-border/20">
-            <span className="font-poppins font-semibold text-sm">Preferences</span>
+            </Link>
+          ))}</motion.div>
           </div>
-          {/* Dark mode toggle */}
-          <div className="flex items-center justify-between px-4 py-3.5 border-b border-border/20">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-xl bg-[#0B1F3A]/8 flex items-center justify-center">
-                {darkMode ? <Moon size={15} className="text-[#0B1F3A]" /> : <Sun size={15} className="text-[#FF9933]" />}
+
+          <div className="lg:col-span-4 flex flex-col gap-6">
+            {/* Preferences */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="bg-card rounded-2xl card-shadow border border-border/20 transition-colors"
+            >
+              <div className="px-4 pt-4 pb-3 border-b border-border/20">
+                <span className="font-poppins font-semibold text-sm">{t('profile.preferences')}</span>
               </div>
-              <p className="font-inter text-sm text-foreground">Dark Mode</p>
-            </div>
+              {/* Dark mode toggle */}
+              <div className="flex items-center justify-between px-4 py-3.5 border-b border-border/20">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-card-foreground/5 flex items-center justify-center">
+                    {darkMode ? <Moon size={15} className="text-foreground" /> : <Sun size={15} className="text-[#FF9933]" />}
+                  </div>
+                  <p className="font-inter text-sm text-foreground">{t('profile.darkMode')}</p>
+                </div>
             <button
-              onClick={() => setDarkMode(!darkMode)}
+              onClick={toggleDarkMode}
               className={`relative w-11 h-6 rounded-full transition-colors ${darkMode ? 'bg-[#0B1F3A]' : 'bg-gray-200'}`}
             >
               <motion.div
@@ -196,18 +214,25 @@ export default function Profile() {
             </button>
           </div>
 
-          {/* Menu items */}
-          {MENU_ITEMS.map((item, i) => (
-            <Link key={item.label} to={item.path}>
-              <div className={`flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 transition-colors ${i < MENU_ITEMS.length - 1 ? 'border-b border-border/20' : ''}`}>
-                <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ backgroundColor: item.color + '15' }}>
-                  <item.icon size={15} style={{ color: item.color }} />
+          {MENU_ITEMS.map((item, i) => {
+            const labels = {
+              'Notification Preferences': t('profile.notificationPrefs'),
+              'Privacy & Security': t('profile.privacySecurity'),
+              'Help & Support': t('profile.helpSupport'),
+              'About Queue-less BHARAT': t('profile.aboutApp'),
+            };
+            return (
+              <Link key={item.label} to={item.path}>
+                <div className={`flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 transition-colors ${i < MENU_ITEMS.length - 1 ? 'border-b border-border/20' : ''}`}>
+                  <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ backgroundColor: item.color + '15' }}>
+                    <item.icon size={15} style={{ color: item.color }} />
+                  </div>
+                  <p className="flex-1 font-inter text-sm text-foreground">{labels[item.label] || item.label}</p>
+                  <ChevronRight size={14} className="text-muted-foreground" />
                 </div>
-                <p className="flex-1 font-inter text-sm text-foreground">{item.label}</p>
-                <ChevronRight size={14} className="text-muted-foreground" />
-              </div>
-            </Link>
-          ))}
+              </Link>
+            )
+          })}
         </motion.div>
 
         {/* Admin link */}
@@ -222,16 +247,18 @@ export default function Profile() {
               <TrendingUp size={18} className="text-saffron" />
             </div>
             <div className="flex-1">
-              <p className="font-poppins font-semibold text-sm text-white">Admin Dashboard</p>
-              <p className="font-inter text-xs text-white/40">Office management & analytics</p>
+              <p className="font-poppins font-semibold text-sm text-white">{t('profile.adminDashboard')}</p>
+              <p className="font-inter text-xs text-white/40">{t('profile.officeMgmt')}</p>
             </div>
             <ArrowRight size={15} className="text-saffron" />
           </motion.div>
         </Link>
 
         <p className="text-center font-inter text-xs text-muted-foreground py-2">
-          Queue-less BHARAT v1.0 · Digital India Initiative
-        </p>
+              {t('profile.footer')}
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );
