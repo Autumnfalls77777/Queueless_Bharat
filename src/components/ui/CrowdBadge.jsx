@@ -1,0 +1,32 @@
+import React from 'react';
+import { CROWD_COLORS } from '@/data/mockOffices';
+
+export default function CrowdBadge({ level, size = 'sm', pulse = false }) {
+  const config = CROWD_COLORS[level] || CROWD_COLORS.low;
+  const sizes = {
+    xs: 'px-2 py-0.5 text-xs',
+    sm: 'px-2.5 py-1 text-xs',
+    md: 'px-3 py-1.5 text-sm',
+    lg: 'px-4 py-2 text-base',
+  };
+
+  const dotColors = {
+    low: 'bg-emerald-500',
+    moderate: 'bg-amber-500',
+    heavy: 'bg-red-500',
+  };
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full font-inter font-medium border ${sizes[size]}`}
+      style={{ backgroundColor: config.light, color: config.text, borderColor: config.bg + '40' }}
+      role="status"
+      aria-label={`Crowd level: ${config.label}`}
+    >
+      <span
+        className={`w-1.5 h-1.5 rounded-full ${dotColors[level]} ${pulse ? (level === 'heavy' ? 'pulse-red' : level === 'low' ? 'pulse-green' : '') : ''}`}
+      />
+      {config.label}
+    </span>
+  );
+}
