@@ -202,7 +202,7 @@ function OfficeListItem({ office, onClick }) {
       animate={{ opacity: 1, x: 0 }}
       whileTap={{ scale: 0.98 }}
       onClick={onClick}
-      className="w-full text-left p-4 hover:bg-gray-50 transition-colors border-b border-border/30 last:border-0 focus:outline-none"
+      className="w-full text-left p-4 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors border-b border-border/30 dark:border-white/10 last:border-0 focus:outline-none"
     >
       <div className="flex items-start gap-3">
         <div
@@ -248,11 +248,11 @@ function OfficeBottomSheet({ office, onClose }) {
       animate={{ y: 0 }}
       exit={{ y: '100%' }}
       transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-      className="absolute bottom-0 left-0 right-0 md:left-auto md:right-4 md:top-4 md:bottom-4 md:w-[400px] z-30 rounded-t-[28px] md:rounded-[28px] bg-white shadow-2xl flex flex-col border border-border/20"
+      className="absolute bottom-0 left-0 right-0 md:left-auto md:right-4 md:top-4 md:bottom-4 md:w-[400px] z-30 rounded-t-[28px] md:rounded-[28px] bg-white dark:bg-[#0f2040] shadow-2xl flex flex-col border border-border/20 dark:border-white/10"
       style={{ maxHeight: '70vh' }}
     >
       {/* Drag handle - mobile only */}
-      <div className="sticky top-0 bg-white rounded-t-[28px] md:rounded-t-[28px] z-10 pt-3 md:pt-4 pb-1 shrink-0">
+      <div className="sticky top-0 bg-white dark:bg-[#0f2040] rounded-t-[28px] md:rounded-t-[28px] z-10 pt-3 md:pt-4 pb-1 shrink-0">
         <div className="flex justify-center mb-2 md:hidden">
           <div className="w-10 h-1 rounded-full bg-gray-200" />
         </div>
@@ -286,7 +286,7 @@ function OfficeBottomSheet({ office, onClose }) {
             { val: `${office.avgWait}m`, label: t('map.sheet.estWait'), color: '#1FA971' },
             { val: `${pct}%`, label: t('map.sheet.capacity'), color: '#4F46E5' },
           ].map((s, i) => (
-            <div key={i} className="bg-[#F8FAFC] rounded-2xl p-3 text-center">
+            <div key={i} className="bg-[#F8FAFC] dark:bg-white/8 rounded-2xl p-3 text-center">
               <p className="font-poppins font-bold text-xl" style={{ color: s.color }}>{s.val}</p>
               <p className="font-inter text-xs text-muted-foreground mt-0.5">{s.label}</p>
             </div>
@@ -422,7 +422,7 @@ export default function MapDashboard() {
 
         {/* Legend */}
         {!loading && (
-          <div className="absolute top-32 right-4 z-20 bg-white/90 backdrop-blur-sm rounded-2xl p-2.5 shadow-lg space-y-1.5">
+          <div className="absolute top-32 right-4 z-20 bg-white/90 dark:bg-[#0f2040]/95 backdrop-blur-sm rounded-2xl p-2.5 shadow-lg space-y-1.5">
             {[
               { color: '#1FA971', label: t('map.legend.low') },
               { color: '#F5B700', label: t('map.legend.moderate') },
@@ -468,9 +468,9 @@ export default function MapDashboard() {
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-              className="absolute bottom-0 left-0 right-0 md:left-auto md:right-4 md:top-4 md:bottom-4 md:w-[400px] bg-white rounded-t-[28px] md:rounded-[28px] shadow-2xl z-30 flex flex-col border border-border/20"
+              className="absolute bottom-0 left-0 right-0 md:left-auto md:right-4 md:top-4 md:bottom-4 md:w-[400px] bg-white dark:bg-[#0f2040] rounded-t-[28px] md:rounded-[28px] shadow-2xl z-30 flex flex-col border border-border/20 dark:border-white/10"
             >
-              <div className="sticky top-0 bg-white rounded-t-[28px] md:rounded-t-[28px] z-10 shrink-0">
+              <div className="sticky top-0 bg-white dark:bg-[#0f2040] rounded-t-[28px] md:rounded-t-[28px] z-10 shrink-0">
                 <div className="flex justify-center pt-3 pb-1 md:hidden">
                   <div className="w-10 h-1 rounded-full bg-gray-200" />
                 </div>

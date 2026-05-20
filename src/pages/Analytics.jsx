@@ -70,7 +70,7 @@ function KpiCard({ label, value, icon: KpiIcon, color, delta, positive, delay })
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay }}
-      className="bg-white rounded-2xl p-4 card-shadow border border-border/20"
+      className="bg-white dark:bg-[#0f2040] rounded-2xl p-4 card-shadow border border-border/20 dark:border-white/10"
     >
       <div className="flex items-start justify-between mb-3">
         <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ backgroundColor: color + '18' }}>
@@ -102,7 +102,7 @@ function AiInsightCard({ rec, delay }) {
       initial={{ opacity: 0, x: -10 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ delay }}
-      className="bg-white rounded-2xl p-4 card-shadow border border-border/20 flex gap-3 items-start"
+      className="bg-white dark:bg-[#0f2040] rounded-2xl p-4 card-shadow border border-border/20 dark:border-white/10 flex gap-3 items-start"
     >
       <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: recBg }}>
         <RIcon size={16} style={{ color: recColor }} />

@@ -27,9 +27,9 @@ const MENU_ITEMS = [
 
 function StatBadge({ value, label, color }) {
   return (
-    <div className="flex-1 text-center">
-      <p className="font-poppins font-bold text-xl" style={{ color }}>{value}</p>
-      <p className="font-inter text-xs text-muted-foreground mt-0.5">{label}</p>
+    <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/10 flex flex-col items-center justify-center">
+      <p className="font-poppins font-bold text-2xl" style={{ color }}>{value}</p>
+      <p className="font-inter text-xs text-white/80 mt-1 text-center">{label}</p>
     </div>
   );
 }
@@ -43,8 +43,10 @@ export default function Profile() {
     setDarkMode(isDark);
     if (isDark) {
       document.documentElement.classList.add('dark');
+      localStorage.setItem('theme', 'dark');
     } else {
       document.documentElement.classList.remove('dark');
+      localStorage.setItem('theme', 'light');
     }
   };
 
@@ -61,7 +63,7 @@ export default function Profile() {
             <div className="flex items-center gap-4">
               <div className="relative">
                 <div className="w-16 h-16 rounded-full border-2 border-white/20 hover:border-white/40 transition-colors flex items-center justify-center overflow-hidden">
-                  <img src="https://ui-avatars.com/api/?name=User&background=FF9933&color=fff" alt="Avatar" className="w-full h-full object-cover" />
+                  <img src="/avatar.png" alt="Avatar" className="w-full h-full object-cover" />
                 </div>
                 {isGuest && (
                   <div className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-full bg-white text-[9px] font-poppins font-semibold text-[#0B1F3A]">
@@ -80,7 +82,7 @@ export default function Profile() {
           </div>
 
           {/* Stats row */}
-          <div className="mt-5 bg-white/8 rounded-2xl p-4 border border-white/8 flex items-center divide-x divide-white/10">
+          <div className="mt-8 grid grid-cols-3 gap-3 md:gap-4">
             <StatBadge value="3" label={t('profile.savedOffices')} color="#FF9933" />
             <StatBadge value="8" label={t('profile.tokensBooked')} color="#1FA971" />
             <StatBadge value="2h" label={t('profile.timeSaved')} color="#60A5FA" />
@@ -110,11 +112,11 @@ export default function Profile() {
               </div>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2.5">
-              <Link to="/auth" className="py-3 rounded-xl bg-[#0B1F3A] text-white font-poppins font-semibold text-sm hover:opacity-90 transition-all flex items-center justify-center gap-1.5">
+              <Link to="/auth" className="py-3 rounded-xl bg-primary text-primary-foreground font-poppins font-semibold text-sm hover:opacity-90 transition-all flex items-center justify-center gap-1.5">
                 <LogIn size={14} />
                 {t('profile.signIn')}
               </Link>
-              <Link to="/auth" className="py-3 rounded-xl border-2 border-saffron text-[#0B1F3A] font-poppins font-semibold text-sm hover:bg-saffron/10 transition-all flex items-center justify-center">
+              <Link to="/auth" className="py-3 rounded-xl border-2 border-primary text-primary font-poppins font-semibold text-sm hover:bg-primary/10 transition-all flex items-center justify-center">
                 {t('profile.signUp')}
               </Link>
             </div>

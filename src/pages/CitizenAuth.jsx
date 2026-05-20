@@ -8,6 +8,17 @@ export default function CitizenAuth() {
   const [isLogin, setIsLogin] = useState(true);
   const [formData, setFormData] = useState({ aadhaar: '', email: '', password: '' });
   const [loading, setLoading] = useState(false);
+  const [bgImageExt, setBgImageExt] = useState('.png');
+  const [fallbackIdx, setFallbackIdx] = useState(0);
+  const fallbacks = ['.gif', '.jpg', '.jpeg', '.webp'];
+
+  const handleImgError = () => {
+    if (fallbackIdx < fallbacks.length) {
+      setBgImageExt(fallbacks[fallbackIdx]);
+      setFallbackIdx(prev => prev + 1);
+    }
+  };
+
   const navigate = useNavigate();
   const { t } = useLanguage();
 
@@ -25,11 +36,16 @@ export default function CitizenAuth() {
   };
 
   return (
-    <div className="h-screen w-full bg-background flex flex-col md:flex-row relative pb-4 md:pb-0 overflow-hidden">
+    <div className="h-[calc(100vh-10rem)] min-h-[600px] w-full bg-background flex flex-col md:flex-row relative pb-4 md:pb-0 overflow-hidden mb-12">
       {/* Left side banner */}
-      <div className="hidden md:flex flex-col justify-between w-1/3 p-8 text-white relative border-r border-border/20 overflow-hidden">
-        <img src="/india_map.png" alt="India Map" className="absolute inset-0 w-full h-full object-cover object-center" />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0B1F3A]/70 via-transparent to-[#0B1F3A]/90 pointer-events-none" />
+      <div className="hidden md:flex flex-col justify-between w-[55%] lg:w-[60%] p-10 text-white relative border-r border-border/20 overflow-hidden rounded-r-[2.5rem] shadow-2xl z-10">
+        <img 
+          src={`/india_map_new${bgImageExt}`} 
+          onError={handleImgError}
+          alt="India Map" 
+          className="absolute inset-0 w-full h-full object-cover object-center" 
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0B1F3A]/60 via-[#0B1F3A]/20 to-[#0B1F3A]/85 pointer-events-none" />
         <div className="relative z-10">
           <h1 className="font-poppins font-bold text-3xl mb-2 tracking-tight">Queue-less <span className="text-saffron">BHARAT</span></h1>
           <p className="font-inter text-sm text-white/90">{t('auth.title')}</p>
@@ -55,20 +71,20 @@ export default function CitizenAuth() {
           <ArrowLeft size={18} className="text-[#0B1F3A]" />
         </button>
 
-        <div className="w-full max-w-md my-auto pb-10">
-          <div className="text-center mb-6">
-            <h2 className="font-poppins font-bold text-2xl text-foreground mb-1.5">{isLogin ? t('profile.signIn') : t('profile.signUp')}</h2>
-            <p className="font-inter text-sm text-muted-foreground">{t('auth.desc')}</p>
+        <div className="w-full max-w-lg my-auto pb-10 px-4">
+          <div className="text-center mb-8">
+            <h2 className="font-poppins font-bold text-3xl text-foreground mb-2">{isLogin ? t('profile.signIn') : t('profile.signUp')}</h2>
+            <p className="font-inter text-base text-muted-foreground">{t('auth.desc')}</p>
           </div>
 
-          <div className="flex gap-3 mb-5">
-            <button className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl border border-border/60 hover:bg-gray-50 transition-colors">
-              <Chrome size={18} className="text-red-500" />
-              <span className="font-inter text-sm font-medium text-foreground">{t('auth.google')}</span>
+          <div className="flex gap-4 mb-6">
+            <button className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl border border-border/60 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+              <Chrome size={20} className="text-red-500" />
+              <span className="font-inter text-base font-medium text-foreground">{t('auth.google')}</span>
             </button>
-            <button className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl border border-border/60 hover:bg-gray-50 transition-colors">
-              <ScanFace size={18} className="text-[#0B1F3A]" />
-              <span className="font-inter text-sm font-medium text-foreground">{t('auth.digilocker')}</span>
+            <button className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl border border-border/60 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+              <ScanFace size={20} className="text-[#0B1F3A] dark:text-white" />
+              <span className="font-inter text-base font-medium text-foreground">{t('auth.digilocker')}</span>
             </button>
           </div>
 
@@ -78,47 +94,47 @@ export default function CitizenAuth() {
             <div className="flex-1 h-px bg-border/40" />
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block font-inter text-xs font-medium text-foreground mb-1">{t('auth.aadhaar')}</label>
+              <label className="block font-inter text-sm font-medium text-foreground mb-1.5">{t('auth.aadhaar')}</label>
               <div className="relative">
-                <CreditCard size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <CreditCard size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <input 
                   type="text"
                   required
                   value={formData.aadhaar}
                   onChange={e => setFormData({...formData, aadhaar: e.target.value})}
-                  className="w-full pl-11 pr-4 py-3 bg-card border border-border/50 rounded-xl font-inter text-sm outline-none focus:border-saffron focus:ring-1 focus:ring-saffron transition-all"
+                  className="w-full pl-12 pr-4 py-3.5 bg-card border border-border/50 rounded-xl font-inter text-base outline-none focus:border-saffron focus:ring-1 focus:ring-saffron transition-all"
                   placeholder="0000 0000 0000"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block font-inter text-xs font-medium text-foreground mb-1">{t('auth.emailOrUsername')}</label>
+              <label className="block font-inter text-sm font-medium text-foreground mb-1.5">{t('auth.emailOrUsername')}</label>
               <div className="relative">
-                <Mail size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Mail size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <input 
                   type="text"
                   required
                   value={formData.email}
                   onChange={e => setFormData({...formData, email: e.target.value})}
-                  className="w-full pl-11 pr-4 py-3 bg-card border border-border/50 rounded-xl font-inter text-sm outline-none focus:border-saffron focus:ring-1 focus:ring-saffron transition-all"
+                  className="w-full pl-12 pr-4 py-3.5 bg-card border border-border/50 rounded-xl font-inter text-base outline-none focus:border-saffron focus:ring-1 focus:ring-saffron transition-all"
                   placeholder="Enter email or username"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block font-inter text-xs font-medium text-foreground mb-1">{t('auth.password')}</label>
+              <label className="block font-inter text-sm font-medium text-foreground mb-1.5">{t('auth.password')}</label>
               <div className="relative">
-                <Lock size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Lock size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <input 
                   type="password"
                   required
                   value={formData.password}
                   onChange={e => setFormData({...formData, password: e.target.value})}
-                  className="w-full pl-11 pr-4 py-3 bg-card border border-border/50 rounded-xl font-inter text-sm outline-none focus:border-saffron focus:ring-1 focus:ring-saffron transition-all"
+                  className="w-full pl-12 pr-4 py-3.5 bg-card border border-border/50 rounded-xl font-inter text-base outline-none focus:border-saffron focus:ring-1 focus:ring-saffron transition-all"
                   placeholder="••••••••"
                 />
               </div>
@@ -128,7 +144,7 @@ export default function CitizenAuth() {
               whileTap={{ scale: 0.98 }}
               disabled={loading}
               type="submit"
-              className="w-full py-3.5 mt-2 bg-[#0B1F3A] text-white rounded-xl font-poppins font-semibold text-sm shadow-md hover:bg-[#0f2a4a] transition-colors disabled:opacity-70"
+              className="w-full py-4 mt-4 bg-primary text-primary-foreground rounded-xl font-poppins font-semibold text-base shadow-lg hover:opacity-90 transition-opacity disabled:opacity-70"
             >
               {loading ? '...' : t('auth.continue')}
             </motion.button>

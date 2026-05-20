@@ -109,7 +109,7 @@ function NearbyCard({ office, delay }) {
       transition={{ delay }}
     >
       <Link to={`/office/${office.id}`} className="block h-full">
-        <div className="w-44 md:w-full h-full bg-white rounded-2xl p-4 card-shadow border border-border/30 hover:border-[#0B1F3A]/20 hover:shadow-xl transition-all">
+        <div className="w-44 md:w-full h-full bg-white dark:bg-[#0f2040] rounded-2xl p-4 card-shadow border border-border/30 dark:border-white/10 hover:border-[#0B1F3A]/20 dark:hover:border-white/20 hover:shadow-xl transition-all">
           <div className="flex items-center justify-between mb-3">
             <CrowdBadge level={office.crowdLevel} size="xs" pulse={office.crowdLevel !== 'low'} />
             <span className={`font-inter text-xs flex items-center gap-0.5 ${trendUp ? 'text-red-500' : 'text-emerald-600'}`}>
@@ -259,7 +259,7 @@ export default function Landing() {
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.08 }}
-                className="flex items-start gap-3 p-4 bg-white rounded-2xl card-shadow border border-border/30 hover:border-[#0B1F3A]/20 transition-all hover:shadow-lg"
+                className="flex items-start gap-3 p-4 bg-white dark:bg-[#0f2040] rounded-2xl card-shadow border border-border/30 dark:border-white/10 hover:border-[#0B1F3A]/20 dark:hover:border-white/20 transition-all hover:shadow-lg"
               >
                 <div
                   className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm"
@@ -313,12 +313,12 @@ export default function Landing() {
                 <p className="font-poppins font-bold text-white text-base mb-1">{t('landing.smartAlerts')}</p>
                 <p className="font-inter text-white/60 text-xs">{t('landing.smartAlertsDesc')}</p>
               </div>
-              <div className="w-12 h-12 rounded-2xl bg-[#ffffff] border border-white/20 flex items-center justify-center shrink-0 shadow-lg">
-                <Bell size={22} color="#0B1F3A" className="fill-[#0B1F3A]" />
+              <div className="w-12 h-12 rounded-2xl bg-[#ffffff] dark:bg-white/15 border border-white/20 flex items-center justify-center shrink-0 shadow-lg">
+                <Bell size={22} color="#0B1F3A" className="fill-[#0B1F3A] dark:fill-white dark:text-white" />
               </div>
             </div>
             <div className="mt-4 flex items-center gap-2">
-              <div className="flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#ffffff] text-[#0B1F3A] font-poppins font-bold text-sm shadow-xl hover:scale-105 transition-transform">
+              <div className="flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#ffffff] dark:bg-white/15 text-[#0B1F3A] dark:text-white font-poppins font-bold text-sm shadow-xl hover:scale-105 transition-transform">
                 {t('landing.enableNow')} <ArrowRight size={14} className="inline" />
               </div>
               <span className="font-inter text-xs text-white/50">{t('landing.freeNoSignup')}</span>

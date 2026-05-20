@@ -4,10 +4,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import BottomTabBar from './BottomTabBar';
 
 const NO_PADDING_ROUTES = ['/map'];
+const FULL_WIDTH_ROUTES = ['/auth'];
 
 export default function CitizenLayout() {
   const location = useLocation();
   const noPadding = NO_PADDING_ROUTES.includes(location.pathname);
+  const isFullWidth = FULL_WIDTH_ROUTES.includes(location.pathname);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -23,7 +25,7 @@ export default function CitizenLayout() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.25, ease: 'easeOut' }}
-          className={`flex-1 w-full max-w-7xl mx-auto ${noPadding ? '' : 'pb-24 md:pb-8 md:pt-24'}`}
+          className={`flex-1 w-full ${isFullWidth ? '' : 'max-w-7xl mx-auto px-4 md:px-8'} ${noPadding ? '' : 'pb-24 md:pb-8 md:pt-24'}`}
         >
           <Outlet />
         </motion.main>

@@ -70,7 +70,7 @@ export default function BottomTabBar() {
       <div className="hidden md:block w-full bg-[#0B1F3A] dark:bg-gray-800 border-b border-border/20 shadow-sm transition-colors" style={{ backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' }}>
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2 focus:outline-none">
-            <img src="/bharat_text.png" alt="BHARAT" className="h-8 object-contain" />
+            <img src="/bharat_hindi.png" alt="भारत" className="h-10 object-contain" style={{ mixBlendMode: 'screen' }} />
           </Link>
           
           <div className="flex items-center gap-3">

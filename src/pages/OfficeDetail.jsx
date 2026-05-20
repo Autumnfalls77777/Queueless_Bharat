@@ -171,7 +171,7 @@ export default function OfficeDetail() {
     <>
       <div className="bg-background min-h-screen">
         {/* Header */}
-        <div className="hero-gradient px-4 pt-12 pb-6 relative overflow-hidden">
+        <div className="hero-gradient px-4 md:px-8 pt-6 md:pt-8 pb-6 relative overflow-hidden rounded-b-[2rem] md:rounded-3xl md:mx-4 lg:mx-8 md:mt-4 shadow-lg">
           <div className="absolute top-0 right-0 w-40 h-40 rounded-full bg-saffron/8 blur-3xl pointer-events-none" />
           <button
             onClick={() => navigate(-1)}
@@ -212,7 +212,7 @@ export default function OfficeDetail() {
           )}
         </div>
 
-        <div className="px-4 -mt-4 space-y-4 pb-6">
+        <div className="px-4 md:px-8 lg:px-12 mt-4 space-y-4 pb-6">
           {/* Stats Row */}
           {loading ? (
             <div className="grid grid-cols-3 gap-3 mt-0">
@@ -230,7 +230,7 @@ export default function OfficeDetail() {
                 { val: `${office.avgWait}m`, label: 'Wait Time', icon: <Clock size={14} className="text-saffron" /> },
                 { val: `${Math.round((office.currentOccupancy / office.maxCapacity) * 100)}%`, label: 'Capacity', icon: <TrendingUp size={14} className="text-trust-green" /> },
               ].map((item, i) => (
-                <div key={i} className="bg-white rounded-2xl p-3 card-shadow text-center">
+                <div key={i} className="bg-card rounded-2xl p-3 card-shadow text-center">
                   <div className="flex justify-center mb-1">{item.icon}</div>
                   <p className="font-poppins font-bold text-xl text-foreground">{item.val}</p>
                   <p className="font-inter text-xs text-muted-foreground">{item.label}</p>
@@ -264,10 +264,10 @@ export default function OfficeDetail() {
                 <div className="w-6 h-6 rounded-lg bg-trust-green/20 flex items-center justify-center">
                   <TrendingUp size={12} className="text-trust-green" />
                 </div>
-                <p className="font-poppins font-semibold text-sm text-emerald-900">Best Time to Visit</p>
+                <p className="font-poppins font-semibold text-sm text-emerald-900 dark:text-emerald-300">Best Time to Visit</p>
               </div>
-              <p className="font-inter font-medium text-sm text-emerald-800">{office.bestTimeToVisit}</p>
-              <p className="font-inter text-xs text-emerald-700/80 mt-1">{office.aiPrediction}</p>
+              <p className="font-inter font-medium text-sm text-emerald-800 dark:text-emerald-400">{office.bestTimeToVisit}</p>
+              <p className="font-inter text-xs text-emerald-700/80 dark:text-emerald-500 mt-1">{office.aiPrediction}</p>
             </motion.div>
           )}
 
@@ -277,7 +277,7 @@ export default function OfficeDetail() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.25 }}
-              className="bg-white rounded-2xl p-4 card-shadow"
+              className="bg-card rounded-2xl p-4 card-shadow"
             >
               <div className="flex items-center justify-between mb-4">
                 <div>
@@ -310,7 +310,7 @@ export default function OfficeDetail() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.3 }}
-              className="bg-white rounded-2xl card-shadow overflow-hidden"
+              className="bg-card rounded-2xl card-shadow overflow-hidden"
             >
               <div className="px-4 pt-4 pb-3 border-b border-border/50">
                 <h3 className="font-poppins font-semibold text-sm">Available Services</h3>
@@ -345,10 +345,10 @@ export default function OfficeDetail() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.35 }}
-              className="bg-white rounded-2xl p-4 card-shadow flex items-center gap-4"
+              className="bg-card rounded-2xl p-4 card-shadow flex items-center gap-4"
             >
-              <div className="w-10 h-10 rounded-xl bg-background flex items-center justify-center">
-                <Navigation size={18} className="text-[#0B1F3A]" />
+              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                <Navigation size={18} className="text-primary" />
               </div>
               <div className="flex-1">
                 <p className="font-poppins font-semibold text-sm">Travel Time</p>
@@ -375,7 +375,7 @@ export default function OfficeDetail() {
               </button>
               <button
                 onClick={() => navigate('/alerts')}
-                className="py-3.5 rounded-2xl bg-saffron text-[#0B1F3A] font-poppins font-semibold text-sm flex items-center justify-center gap-2 saffron-glow hover:opacity-95 transition-all focus:outline-none focus:ring-2 focus:ring-saffron"
+                className="py-3.5 rounded-2xl bg-[#0B1F3A] text-white font-poppins font-semibold text-sm flex items-center justify-center gap-2 saffron-glow hover:opacity-90 transition-all focus:outline-none focus:ring-2 focus:ring-saffron"
               >
                 <Bell size={16} />
                 Set Alert
