@@ -1,21 +1,34 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Mail, Lock, CreditCard, Chrome, ScanFace, ArrowLeft } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 
+// Ordered list of extensions to try for india_map_new.*
+// mp4 is checked first; if missing the browser fires onError and we fall through
+const BG_EXTENSIONS = ['.mp4', '.png', '.gif', '.jpg', '.jpeg', '.webp'];
+
 export default function CitizenAuth() {
   const [isLogin, setIsLogin] = useState(true);
   const [formData, setFormData] = useState({ aadhaar: '', email: '', password: '' });
   const [loading, setLoading] = useState(false);
-  const [bgImageExt, setBgImageExt] = useState('.png');
-  const [fallbackIdx, setFallbackIdx] = useState(0);
-  const fallbacks = ['.gif', '.jpg', '.jpeg', '.webp'];
+  const [extIdx, setExtIdx] = useState(0);
+  const videoRef = useRef(null);
 
-  const handleImgError = () => {
-    if (fallbackIdx < fallbacks.length) {
-      setBgImageExt(fallbacks[fallbackIdx]);
-      setFallbackIdx(prev => prev + 1);
+  const currentExt = BG_EXTENSIONS[extIdx];
+  const isVideo = currentExt === '.mp4';
+  const bgSrc = `/india_map_new${currentExt}`;
+
+  // Ensure video is always muted (guards against any programmatic unmute)
+  useEffect(() => {
+    if (isVideo && videoRef.current) {
+      videoRef.current.muted = true;
+    }
+  }, [isVideo, extIdx]);
+
+  const handleMediaError = () => {
+    if (extIdx < BG_EXTENSIONS.length - 1) {
+      setExtIdx(prev => prev + 1);
     }
   };
 
@@ -36,30 +49,35 @@ export default function CitizenAuth() {
   };
 
   return (
-    <div className="h-[calc(100vh-10rem)] min-h-[600px] w-full bg-background flex flex-col md:flex-row relative pb-4 md:pb-0 overflow-hidden mb-12">
+    <div className="min-h-[calc(100vh-10rem)] w-full bg-background flex flex-col md:flex-row relative overflow-hidden mb-12">
       {/* Left side banner */}
       <div className="hidden md:flex flex-col justify-between w-[55%] lg:w-[60%] p-10 text-white relative border-r border-border/20 overflow-hidden rounded-r-[2.5rem] shadow-2xl z-10">
-        <img 
-          src={`/india_map_new${bgImageExt}`} 
-          onError={handleImgError}
-          alt="India Map" 
-          className="absolute inset-0 w-full h-full object-cover object-center" 
-        />
+        {isVideo ? (
+          <video
+            ref={videoRef}
+            key={bgSrc}
+            src={bgSrc}
+            onError={handleMediaError}
+            autoPlay
+            loop
+            muted
+            playsInline
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+        ) : (
+          <img
+            src={bgSrc}
+            onError={handleMediaError}
+            alt="India Map"
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B1F3A]/60 via-[#0B1F3A]/20 to-[#0B1F3A]/85 pointer-events-none" />
         <div className="relative z-10">
           <h1 className="font-poppins font-bold text-3xl mb-2 tracking-tight">Queue-less <span className="text-saffron">BHARAT</span></h1>
           <p className="font-inter text-sm text-white/90">{t('auth.title')}</p>
         </div>
-        <div className="space-y-4 relative z-10 mb-6">
-          <div className="bg-[#0B1F3A]/60 p-4 rounded-2xl backdrop-blur-md border border-white/10 shadow-lg">
-            <h3 className="font-poppins font-semibold text-saffron mb-1">Smart Alerts</h3>
-            <p className="font-inter text-xs text-white/90">Get notified when it's your turn in the queue.</p>
-          </div>
-          <div className="bg-[#0B1F3A]/60 p-4 rounded-2xl backdrop-blur-md border border-white/10 shadow-lg">
-            <h3 className="font-poppins font-semibold text-saffron mb-1">Live Crowd Tracking</h3>
-            <p className="font-inter text-xs text-white/90">Check real-time crowds before you visit the office.</p>
-          </div>
-        </div>
+
       </div>
 
       {/* Auth Form */}
@@ -71,7 +89,7 @@ export default function CitizenAuth() {
           <ArrowLeft size={18} className="text-[#0B1F3A]" />
         </button>
 
-        <div className="w-full max-w-lg my-auto pb-10 px-4">
+        <div className="w-full max-w-lg py-8 px-4">
           <div className="text-center mb-8">
             <h2 className="font-poppins font-bold text-3xl text-foreground mb-2">{isLogin ? t('profile.signIn') : t('profile.signUp')}</h2>
             <p className="font-inter text-base text-muted-foreground">{t('auth.desc')}</p>
@@ -156,6 +174,8 @@ export default function CitizenAuth() {
               {isLogin ? t('profile.signUp') : t('profile.signIn')}
             </button>
           </p>
+
+
         </div>
       </div>
     </div>
