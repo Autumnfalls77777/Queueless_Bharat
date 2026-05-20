@@ -202,7 +202,7 @@ export default function Profile() {
                   <div className="w-8 h-8 rounded-xl bg-card-foreground/5 flex items-center justify-center">
                     {darkMode ? <Moon size={15} className="text-foreground" /> : <Sun size={15} className="text-[#FF9933]" />}
                   </div>
-                  <p className="font-inter text-sm text-foreground">{t('profile.darkMode')}</p>
+                  <p className="font-inter text-sm text-foreground">Dark Mode</p>
                 </div>
             <button
               onClick={toggleDarkMode}

@@ -4,33 +4,66 @@ import { motion } from 'framer-motion';
 import { Mail, Lock, CreditCard, Chrome, ScanFace, ArrowLeft } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 
-// Ordered list of extensions to try for india_map_new.*
-// mp4 is checked first; if missing the browser fires onError and we fall through
 const BG_EXTENSIONS = ['.mp4', '.png', '.gif', '.jpg', '.jpeg', '.webp'];
+
+const checkMedia = (src, isVideo) => new Promise((resolve) => {
+  if (isVideo) {
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.onloadedmetadata = () => resolve(true);
+    video.onerror = () => resolve(false);
+    video.src = src;
+  } else {
+    const img = new Image();
+    img.onload = () => resolve(true);
+    img.onerror = () => resolve(false);
+    img.src = src;
+  }
+});
 
 export default function CitizenAuth() {
   const [isLogin, setIsLogin] = useState(true);
   const [formData, setFormData] = useState({ aadhaar: '', email: '', password: '' });
   const [loading, setLoading] = useState(false);
-  const [extIdx, setExtIdx] = useState(0);
+  
+  const [validSrc, setValidSrc] = useState(null);
+  const [isVideo, setIsVideo] = useState(false);
   const videoRef = useRef(null);
 
-  const currentExt = BG_EXTENSIONS[extIdx];
-  const isVideo = currentExt === '.mp4';
-  const bgSrc = `/india_map_new${currentExt}`;
+  useEffect(() => {
+    let isMounted = true;
+    const findMedia = async () => {
+      const checks = BG_EXTENSIONS.map(async (ext) => {
+        const isMp4 = ext === '.mp4';
+        const src = `/india_map_new${ext}`;
+        const isValid = await checkMedia(src, isMp4);
+        return isValid ? { src, isMp4, ext } : null;
+      });
+      
+      const results = await Promise.all(checks);
+      
+      for (const ext of BG_EXTENSIONS) {
+        const match = results.find(r => r && r.ext === ext);
+        if (match) {
+          if (isMounted) {
+            setValidSrc(match.src);
+            setIsVideo(match.isMp4);
+          }
+          break;
+        }
+      }
+    };
+    findMedia();
+    return () => { isMounted = false; };
+  }, []);
 
   // Ensure video is always muted (guards against any programmatic unmute)
   useEffect(() => {
     if (isVideo && videoRef.current) {
       videoRef.current.muted = true;
+      videoRef.current.play().catch(e => console.log('Autoplay prevented:', e));
     }
-  }, [isVideo, extIdx]);
-
-  const handleMediaError = () => {
-    if (extIdx < BG_EXTENSIONS.length - 1) {
-      setExtIdx(prev => prev + 1);
-    }
-  };
+  }, [isVideo, validSrc]);
 
   const navigate = useNavigate();
   const { t } = useLanguage();
@@ -52,26 +85,25 @@ export default function CitizenAuth() {
     <div className="min-h-[calc(100vh-10rem)] w-full bg-background flex flex-col md:flex-row relative overflow-hidden mb-12">
       {/* Left side banner */}
       <div className="hidden md:flex flex-col justify-between w-[55%] lg:w-[60%] p-10 text-white relative border-r border-border/20 overflow-hidden rounded-r-[2.5rem] shadow-2xl z-10">
-        {isVideo ? (
+        {validSrc && isVideo ? (
           <video
             ref={videoRef}
-            key={bgSrc}
-            src={bgSrc}
-            onError={handleMediaError}
+            key={validSrc}
+            src={validSrc}
             autoPlay
             loop
             muted
             playsInline
             className="absolute inset-0 w-full h-full object-cover object-center"
           />
-        ) : (
+        ) : validSrc ? (
           <img
-            src={bgSrc}
-            onError={handleMediaError}
+            key={validSrc}
+            src={validSrc}
             alt="India Map"
             className="absolute inset-0 w-full h-full object-cover object-center"
           />
-        )}
+        ) : null}
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B1F3A]/60 via-[#0B1F3A]/20 to-[#0B1F3A]/85 pointer-events-none" />
         <div className="relative z-10">
           <h1 className="font-poppins font-bold text-3xl mb-2 tracking-tight">Queue-less <span className="text-saffron">BHARAT</span></h1>

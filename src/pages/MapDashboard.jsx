@@ -358,7 +358,7 @@ export default function MapDashboard() {
   });
 
   return (
-    <div className="flex flex-col relative overflow-hidden h-[calc(100vh-80px)] md:h-[calc(100vh-120px)] w-full md:rounded-3xl shadow-xl border-0 md:border md:border-border/30">
+    <div className="flex flex-col relative overflow-hidden h-[calc(100vh-80px)] md:h-[calc(100vh-120px)] w-full md:rounded-3xl shadow-xl border-0 md:border md:border-border/30 z-0">
       {/* Map area */}
       <div className="flex-1 relative">
         {loading ? (
@@ -383,14 +383,14 @@ export default function MapDashboard() {
         {/* Floating search + filters */}
         {!loading && (
           <div className="absolute top-4 left-4 right-4 z-20 space-y-2">
-            <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-xl flex items-center gap-2 px-4 py-3 border border-border/20">
+            <div className="bg-white dark:bg-[#1a3a5f]/90 backdrop-blur-md rounded-2xl shadow-xl flex items-center gap-2 px-4 py-3 border border-border/20 dark:border-white/10">
               <Search size={15} className="text-muted-foreground shrink-0" />
               <input
                 type="search"
                 placeholder={t('map.search')}
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                className="flex-1 font-inter text-sm bg-transparent outline-none placeholder:text-muted-foreground w-full"
+                className="flex-1 font-inter text-sm bg-transparent outline-none placeholder:text-muted-foreground dark:placeholder:text-white/40 w-full text-foreground dark:text-white"
               />
               {search ? (
                 <button onClick={() => setSearch('')}>
@@ -410,7 +410,7 @@ export default function MapDashboard() {
                   className={`shrink-0 px-3 py-1.5 rounded-full font-inter text-xs font-medium transition-all ${
                     filter === f
                       ? 'bg-saffron text-[#0B1F3A] shadow-md font-semibold'
-                      : 'bg-white/90 text-foreground shadow-sm backdrop-blur-sm'
+                      : 'bg-white dark:bg-[#1a3a5f]/70 text-foreground dark:text-white shadow-sm backdrop-blur-sm'
                   }`}
                 >
                   {f === 'All' ? t('map.filters.all') : t(`category.${f}`)}
@@ -422,7 +422,7 @@ export default function MapDashboard() {
 
         {/* Legend */}
         {!loading && (
-          <div className="absolute top-32 right-4 z-20 bg-white/90 dark:bg-[#0f2040]/95 backdrop-blur-sm rounded-2xl p-2.5 shadow-lg space-y-1.5">
+          <div className="absolute top-32 right-4 z-20 bg-white dark:bg-[#1a3a5f]/90 backdrop-blur-sm rounded-2xl p-2.5 shadow-lg space-y-1.5 dark:border dark:border-white/10">
             {[
               { color: '#1FA971', label: t('map.legend.low') },
               { color: '#F5B700', label: t('map.legend.moderate') },
@@ -430,7 +430,7 @@ export default function MapDashboard() {
             ].map(l => (
               <div key={l.label} className="flex items-center gap-1.5">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: l.color }} />
-                <span className="font-inter text-[10px] text-foreground/70">{l.label}</span>
+                <span className="font-inter text-[10px] text-foreground/70 dark:text-white/70">{l.label}</span>
               </div>
             ))}
           </div>

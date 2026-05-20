@@ -3,6 +3,11 @@ import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+// Future flags to suppress React Router deprecation warnings
+const routerFutureFlags = {
+  v6_startTransition: true,
+  v6_relativeSplatPath: true
+};
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
@@ -95,7 +100,7 @@ function App() {
         <QueryClientProvider client={queryClientInstance}>
           <LanguageProvider>
             <AccessibilityProvider>
-              <Router>
+              <Router future={routerFutureFlags}>
                 <AuthenticatedApp />
                 <LanguagePopup />
               </Router>

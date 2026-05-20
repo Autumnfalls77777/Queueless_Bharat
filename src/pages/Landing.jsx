@@ -172,7 +172,7 @@ export default function Landing() {
           <div className="flex-1">
             <p className="font-inter text-xs text-white/50 mb-1">{liveTime.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</p>
             <h1 className="font-poppins font-extrabold text-white text-3xl md:text-5xl tracking-tight leading-none mb-3">
-              Queue-less BHARAT <span className="text-saffron">{t('landing.subtitle')}</span>
+              Queue-less <span className="text-saffron">{t('landing.subtitle')}</span>
             </h1>
           </div>
           <div className="flex items-center gap-2.5">

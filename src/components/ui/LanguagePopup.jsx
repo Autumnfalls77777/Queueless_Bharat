@@ -16,8 +16,8 @@ export default function LanguagePopup() {
             className="bg-white rounded-3xl p-6 md:p-8 shadow-2xl max-w-sm w-full border border-border/20 text-center"
           >
             <div className="mb-6">
-              <h2 className="font-poppins font-bold text-xl text-foreground mb-1">Which language do you prefer?</h2>
-              <h2 className="font-poppins font-bold text-xl text-foreground text-[#FF9933]">आप कौन सी भाषा पसंद करते हैं?</h2>
+              <h2 className="font-poppins font-bold text-2xl text-[#0B1F3A] mb-2">What language would you prefer?</h2>
+              <h2 className="font-poppins font-semibold text-lg text-[#FF9933] mb-4">आप कौन सी भाषा पसंद करते हैं?</h2>
             </div>
             
             <div className="flex flex-col gap-3">
