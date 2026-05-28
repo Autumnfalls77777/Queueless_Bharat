@@ -2,19 +2,21 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   AreaChart, Area, BarChart, Bar, LineChart, Line, XAxis, YAxis,
-  CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell,
-  RadialBarChart, RadialBar
+  CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell
 } from 'recharts';
 import {
   TrendingUp, Users, Clock, Building2, Zap, ArrowUpRight, ArrowDownRight,
-  Sparkles, Brain, Activity, AlertTriangle, CheckCircle2, BarChart3, Target
+  Sparkles, Brain, Activity, AlertTriangle, CheckCircle2, Target,
+  Cpu
 } from 'lucide-react';
 import {
-  ANALYTICS_OVERVIEW, HOURLY_CROWD_DATA, WEEKLY_CROWD_DATA,
+  HOURLY_CROWD_DATA,
   OFFICE_TYPE_DISTRIBUTION, AI_RECOMMENDATIONS
 } from '@/data/mockAnalytics';
 import { SkeletonStatCard, SkeletonLine } from '@/components/ui/SkeletonCard';
 import { useLanguage } from '@/context/LanguageContext';
+import { mlService } from '@/services/queueService';
+import { OFFICES } from '@/data/mockOffices';
 
 // Different data per tab
 const WEEK_DATA = [
@@ -123,10 +125,39 @@ function AiInsightCard({ rec, delay }) {
   );
 }
 
+// Convert a ML crowd level string to a rough numeric value for the chart
+function crowdLevelToNum(level) {
+  return level === 'very_high' ? 90 : level === 'high' ? 65 : level === 'moderate' ? 35 : 15;
+}
+
 export default function Analytics() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('today');
   const { t } = useLanguage();
+  // Real ML data for the Today chart
+  const [mlHourlyData, setMlHourlyData] = useState(null);
+  const [mlDataSource, setMlDataSource] = useState('mock'); // 'mock' | 'live'
+
+  // Fetch ML predictions for a representative office when in 'today' tab
+  useEffect(() => {
+    if (tab !== 'today') return;
+    const firstOffice = OFFICES[0];
+    if (!firstOffice) return;
+    const officeType = firstOffice.type?.toLowerCase().replace(/ /g, '_') ?? 'government';
+    mlService.predictCrowd(firstOffice.id, officeType)
+      .then(data => {
+        if (data?.hourly_predictions?.length) {
+          const chartData = data.hourly_predictions.map(p => ({
+            time: `${p.hour_slot}:00`,
+            crowd: crowdLevelToNum(p.predicted_crowd_level),
+            predicted: crowdLevelToNum(p.predicted_crowd_level),
+          }));
+          setMlHourlyData(chartData);
+          setMlDataSource(data.hourly_predictions[0]?.source ?? 'live');
+        }
+      })
+      .catch(() => { /* silently fall back to mock */ });
+  }, [tab]);
 
   useEffect(() => {
     setLoading(true);
@@ -242,26 +273,34 @@ export default function Analytics() {
                     </div>
                   </div>
                   {loading ? <SkeletonLine className="h-40 w-full rounded-xl" /> : (
-                    <ResponsiveContainer width="100%" height={160}>
-                      <AreaChart data={HOURLY_CROWD_DATA}>
-                        <defs>
-                          <linearGradient id="gActual" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#FF9933" stopOpacity={0.3} />
-                            <stop offset="95%" stopColor="#FF9933" stopOpacity={0} />
-                          </linearGradient>
-                          <linearGradient id="gPred" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#1FA971" stopOpacity={0.2} />
-                            <stop offset="95%" stopColor="#1FA971" stopOpacity={0} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" vertical={false} />
-                        <XAxis dataKey="time" tick={{ fontSize: 9, fill: '#9CA3AF', fontFamily: 'Inter' }} axisLine={false} tickLine={false} interval={2} />
-                        <YAxis hide />
-                        <Tooltip content={<CustomTooltip />} />
-                        <Area type="monotone" dataKey="crowd" name="Actual" stroke="#FF9933" strokeWidth={2.5} fill="url(#gActual)" dot={false} />
-                        <Area type="monotone" dataKey="predicted" name="Predicted" stroke="#1FA971" strokeWidth={2} strokeDasharray="5 3" fill="url(#gPred)" dot={false} />
-                      </AreaChart>
-                    </ResponsiveContainer>
+                    <>
+                      {mlHourlyData && (
+                        <div className="flex items-center gap-1.5 mb-2">
+                          <Cpu size={11} className="text-[#4F46E5]" />
+                          <span className="font-inter text-xs text-[#4F46E5]">ML predictions active</span>
+                        </div>
+                      )}
+                      <ResponsiveContainer width="100%" height={160}>
+                        <AreaChart data={mlHourlyData ?? HOURLY_CROWD_DATA}>
+                          <defs>
+                            <linearGradient id="gActual" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#FF9933" stopOpacity={0.3} />
+                              <stop offset="95%" stopColor="#FF9933" stopOpacity={0} />
+                            </linearGradient>
+                            <linearGradient id="gPred" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#1FA971" stopOpacity={0.2} />
+                              <stop offset="95%" stopColor="#1FA971" stopOpacity={0} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" vertical={false} />
+                          <XAxis dataKey="time" tick={{ fontSize: 9, fill: '#9CA3AF', fontFamily: 'Inter' }} axisLine={false} tickLine={false} interval={2} />
+                          <YAxis hide />
+                          <Tooltip content={<CustomTooltip />} />
+                          <Area type="monotone" dataKey="crowd" name="Actual" stroke="#FF9933" strokeWidth={2.5} fill="url(#gActual)" dot={false} />
+                          <Area type="monotone" dataKey="predicted" name="Predicted" stroke="#1FA971" strokeWidth={2} strokeDasharray="5 3" fill="url(#gPred)" dot={false} />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </>
                   )}
                 </>
               )}

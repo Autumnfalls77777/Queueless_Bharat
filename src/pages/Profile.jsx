@@ -2,9 +2,8 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '@/context/LanguageContext';
 import { motion } from 'framer-motion';
-import {
-  User, Bell, MapPin, Clock, Bookmark, Shield, ChevronRight,
-  Moon, Sun, LogIn, Settings, Star, Ticket, TrendingUp,
+import { Bell, Bookmark, Shield, ChevronRight,
+  Moon, Sun, LogIn, Settings, Ticket, TrendingUp,
   HelpCircle, Info, ArrowRight, CheckCircle2, Zap
 } from 'lucide-react';
 import { OFFICES } from '@/data/mockOffices';

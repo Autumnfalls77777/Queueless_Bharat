@@ -183,3 +183,40 @@
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; }
 ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Leaflet Futuristic Overrides */
+.leaflet-container {
+  background: #071020 !important;
+  font-family: 'Inter', sans-serif !important;
+}
+
+.custom-neon-marker {
+  background: transparent !important;
+  border: none !important;
+}
+
+.leaflet-popup-content-wrapper {
+  background: rgba(11, 31, 58, 0.95) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 15px rgba(255, 153, 51, 0.2) !important;
+  backdrop-filter: blur(10px) !important;
+  border-radius: 16px !important;
+  color: #ffffff !important;
+}
+
+.leaflet-popup-tip {
+  background: rgba(11, 31, 58, 0.95) !important;
+  border: 1px solid rgba(255, 255, 255, 0.05) !important;
+}
+
+.leaflet-popup-close-button span {
+  color: #ffffff !important;
+}

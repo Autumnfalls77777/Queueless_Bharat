@@ -1,0 +1,68 @@
+# =============================================================================
+# QueueLess Bharat — Combined Python Requirements
+# =============================================================================
+# Covers both services:
+#   • py_ml/          → YOLOv8 crowd-detection ML service  (port 8001)
+#   • backend/backend/ → FastAPI backend with auth, DB, WebSockets (port 8000)
+#
+# Install everything:
+#   pip install -r requirements.txt
+#
+# Or install per-service (recommended for production):
+#   pip install -r py_ml/requirements.txt
+#   pip install -r backend/backend/requirements.txt
+# =============================================================================
+
+
+# ── Web Framework (shared) ────────────────────────────────────────────────────
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+pydantic>=2.7.1
+pydantic-settings>=2.2.1
+python-multipart>=0.0.9
+
+
+# ── Database (backend/backend) ────────────────────────────────────────────────
+SQLAlchemy>=2.0.30
+asyncpg>=0.29.0
+alembic>=1.13.1
+
+
+# ── Auth & Security (backend/backend) ────────────────────────────────────────
+passlib[bcrypt]>=1.7.4
+python-jose[cryptography]>=3.3.0
+
+
+# ── Redis / Task Queue (backend/backend) ──────────────────────────────────────
+redis>=5.0.4
+arq>=0.26.0
+
+
+# ── YOLOv8 People Detection (py_ml) ──────────────────────────────────────────
+ultralytics
+
+
+# ── Video Processing (py_ml) ──────────────────────────────────────────────────
+opencv-python
+
+
+# ── ML / Crowd Prediction (py_ml) ────────────────────────────────────────────
+lightgbm>=4.3.0
+scikit-learn>=1.4.2
+joblib
+
+
+# ── Data Manipulation (py_ml) ────────────────────────────────────────────────
+pandas
+numpy
+
+
+# ── Utilities (shared) ───────────────────────────────────────────────────────
+httpx>=0.27.0          # outbound HTTP calls (CCTV worker → ML API)
+pytz                   # IST timezone handling (py_ml)
+python-dotenv>=1.0.1   # .env file loading
+
+
+# ── Testing (backend/backend) ────────────────────────────────────────────────
+pytest>=8.2.0
+pytest-asyncio>=0.23.6

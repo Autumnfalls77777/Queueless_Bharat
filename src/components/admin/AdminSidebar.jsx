@@ -2,15 +2,17 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  LayoutDashboard, Users, BarChart2, Bell, Settings,
-  ChevronLeft, ChevronRight, Ticket, Megaphone, LogOut
+  LayoutDashboard, BarChart2,
+  ChevronLeft, ChevronRight, Ticket, Megaphone, LogOut,
+  Building2, Server
 } from 'lucide-react';
 
 const NAV_ITEMS = [
-  { path: '/admin', label: 'Dashboard', icon: LayoutDashboard },
-  { path: '/admin/queue', label: 'Queue Management', icon: Ticket },
-  { path: '/admin/analytics', label: 'Analytics', icon: BarChart2 },
-  { path: '/admin/announcements', label: 'Announcements', icon: Megaphone },
+  { path: '/admin',            label: 'Dashboard',        icon: LayoutDashboard },
+  { path: '/admin/queue',      label: 'Queue Management', icon: Ticket          },
+  { path: '/admin/analytics',  label: 'Analytics',        icon: BarChart2       },
+  { path: '/admin/offices',    label: 'Office & Cameras', icon: Building2       },
+  { path: '/admin/services',   label: 'Services',         icon: Server          },
 ];
 
 export default function AdminSidebar() {
@@ -45,9 +47,10 @@ export default function AdminSidebar() {
       </div>
 
       {/* Nav Items */}
-      <nav className="flex-1 py-4 px-2 space-y-1" role="navigation">
+      <nav className="flex-1 py-4 px-2 space-y-0.5 overflow-y-auto" role="navigation">
         {NAV_ITEMS.map(({ path, label, icon: Icon }) => {
-          const isActive = location.pathname === path;
+          const isActive = location.pathname === path ||
+            (path !== '/admin' && location.pathname.startsWith(path));
           return (
             <Link
               key={path}

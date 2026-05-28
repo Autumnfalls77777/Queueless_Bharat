@@ -1,0 +1,26 @@
+# YOLOv8 for people detection
+ultralytics
+
+# Video frame processing
+opencv-python
+
+# API server
+fastapi
+uvicorn[standard]
+pydantic
+
+# ML crowd prediction model
+lightgbm
+scikit-learn
+joblib
+
+# Data manipulation
+pandas
+numpy
+
+# Timezone handling
+pytz
+
+# File uploads for FastAPI and outbound HTTP
+python-multipart
+httpx

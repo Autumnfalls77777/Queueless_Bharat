@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Mail, Lock, CreditCard, Chrome, ScanFace, ArrowLeft } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Mail, Lock, CreditCard, Chrome, ScanFace, ArrowLeft, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 
 const BG_EXTENSIONS = ['.mp4', '.png', '.gif', '.jpg', '.jpeg', '.webp'];
@@ -25,6 +25,7 @@ export default function CitizenAuth() {
   const [isLogin, setIsLogin] = useState(true);
   const [formData, setFormData] = useState({ aadhaar: '', email: '', password: '' });
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
   
   const [validSrc, setValidSrc] = useState(null);
   const [isVideo, setIsVideo] = useState(false);
@@ -70,10 +71,29 @@ export default function CitizenAuth() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    setErrorMsg('');
+
+    // Format Aadhaar: strip spaces and verify exactly 12 numeric digits
+    const cleanAadhaar = formData.aadhaar.replace(/\s+/g, '');
+    if (!/^\d{12}$/.test(cleanAadhaar)) {
+      setErrorMsg('Aadhaar number must be exactly 12 numeric digits.');
+      return;
+    }
+
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email)) {
+      setErrorMsg('Please enter a valid email address.');
+      return;
+    }
+
+    // Password validation: minimum 6 chars
+    if (formData.password.length < 6) {
+      setErrorMsg('Password must be at least 6 characters for citizen registration.');
+      return;
+    }
+
     setLoading(true);
-    // TODO: Backend engineer - Implement authentication API call here. Do not store credentials locally yet.
-    // console.log('Submitting auth data:', formData);
-    
     // Simulating API call
     setTimeout(() => {
       setLoading(false);
@@ -143,6 +163,23 @@ export default function CitizenAuth() {
             <span className="font-inter text-xs text-muted-foreground uppercase">{t('auth.or')}</span>
             <div className="flex-1 h-px bg-border/40" />
           </div>
+
+          <AnimatePresence>
+            {errorMsg && (
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                className="mb-5 p-4 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/25 text-red-800 dark:text-red-400 text-xs flex items-start gap-2.5 font-inter text-left shadow-sm"
+              >
+                <AlertTriangle size={16} className="text-red-500 mt-0.5 shrink-0" />
+                <div>
+                  <p className="font-semibold text-red-900 dark:text-red-300">Identity Audit Failed</p>
+                  <p className="mt-0.5 text-red-700 dark:text-red-400/90">{errorMsg}</p>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>

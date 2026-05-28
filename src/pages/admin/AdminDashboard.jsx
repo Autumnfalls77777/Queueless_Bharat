@@ -1,65 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Link } from 'react-router-dom';
 import {
-  Ticket, Users, Clock, TrendingUp, ChevronRight,
-  AlertTriangle, Megaphone, CheckCircle, RefreshCw
+  AlertTriangle, CheckCircle, Activity, Building2, Map,
+  Clock, TrendingUp, BarChart3, Bell, Users
 } from 'lucide-react';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { ANALYTICS_OVERVIEW, HOURLY_CROWD_DATA, LIVE_TOKENS } from '@/data/mockAnalytics';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Legend } from 'recharts';
+import { useMLBackend } from '@/hooks/useMLBackend';
 import { SkeletonStatCard } from '@/components/ui/SkeletonCard';
-import CrowdBadge from '@/components/ui/CrowdBadge';
-
-const ANNOUNCEMENTS = [
-  { id: 1, text: 'Counter 3 closed for maintenance today', type: 'warning', time: '9:15 AM' },
-  { id: 2, text: 'Token booking available till 4 PM only', type: 'info', time: '8:30 AM' },
-  { id: 3, text: 'Biometric update services resumed', type: 'success', time: 'Yesterday' },
-];
 
 function StatCard({ label, value, icon, color, delta, delay = 0 }) {
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay }}
-      className="bg-white rounded-2xl p-5 card-shadow flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: color + '18' }}>
+      className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-5 flex flex-col gap-3 relative overflow-hidden group">
+      <div className="absolute -right-4 -top-4 w-24 h-24 rounded-full opacity-20 blur-2xl group-hover:opacity-40 transition-opacity" style={{ backgroundColor: color }} />
+      <div className="flex items-center justify-between relative z-10">
+        <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-white/10 border border-white/5">
           {React.cloneElement(icon, { size: 20, style: { color } })}
         </div>
         {delta && (
-          <span className={`text-xs font-inter font-medium px-2 py-0.5 rounded-full ${delta.startsWith('+') ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500'}`}>
+          <span className={`text-xs font-inter font-medium px-2.5 py-1 rounded-full ${delta.startsWith('+') ? 'bg-red-500/20 text-red-400' : 'bg-emerald-500/20 text-emerald-400'}`}>
             {delta}
           </span>
         )}
       </div>
-      <div>
-        <p className="font-poppins font-bold text-2xl text-foreground">{value}</p>
-        <p className="font-inter text-xs text-muted-foreground mt-0.5">{label}</p>
-      </div>
-    </motion.div>
-  );
-}
-
-function LiveTokenRow({ token, index }) {
-  const statusConfig = {
-    serving: { bg: 'bg-trust-green/10', text: 'text-trust-green', label: 'Serving Now', dot: 'bg-trust-green pulse-green' },
-    waiting: { bg: 'bg-gray-50', text: 'text-muted-foreground', label: 'Waiting', dot: 'bg-gray-400' },
-  };
-  const s = statusConfig[token.status];
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, x: -8 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ delay: index * 0.06 }}
-      className={`flex items-center gap-4 p-4 rounded-xl ${s.bg} border border-border/30`}
-    >
-      <div className={`w-2 h-2 rounded-full shrink-0 ${s.dot}`} />
-      <div className="flex-1 min-w-0">
-        <p className="font-inter font-medium text-sm text-foreground truncate">{token.name}</p>
-        <p className="font-inter text-xs text-muted-foreground">{token.service}</p>
-      </div>
-      <div className="text-right shrink-0">
-        <p className="font-poppins font-bold text-base text-foreground">{token.id}</p>
-        <p className={`font-inter text-xs ${s.text}`}>{token.status === 'serving' ? s.label : `~${token.waitTime} min`}</p>
+      <div className="relative z-10">
+        <p className="font-poppins font-bold text-3xl text-white">{value}</p>
+        <p className="font-inter text-xs text-white/60 mt-1 uppercase tracking-wider">{label}</p>
       </div>
     </motion.div>
   );
@@ -68,9 +34,17 @@ function LiveTokenRow({ token, index }) {
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload?.length) {
     return (
-      <div className="bg-[#0B1F3A] text-white text-xs px-3 py-2 rounded-xl shadow-lg font-inter">
-        <p className="font-semibold">{label}</p>
-        <p className="text-white/80">{payload[0].value} people</p>
+      <div className="bg-[#0f2040]/90 backdrop-blur-md border border-white/10 text-white text-xs p-3 rounded-xl shadow-2xl font-inter">
+        <p className="font-bold mb-2 pb-1 border-b border-white/10">{label}</p>
+        {payload.map((entry, index) => (
+          <div key={index} className="flex items-center justify-between gap-4 mb-1 last:mb-0">
+            <span className="flex items-center gap-1.5">
+              <div className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
+              <span className="text-white/70 capitalize">{entry.name}</span>
+            </span>
+            <span className="font-semibold">{entry.value}</span>
+          </div>
+        ))}
       </div>
     );
   }
@@ -79,166 +53,123 @@ const CustomTooltip = ({ active, payload, label }) => {
 
 export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
-  const [lastUpdated, setLastUpdated] = useState(new Date());
+  const { stats, trends } = useMLBackend();
 
   useEffect(() => {
-    const t = setTimeout(() => setLoading(false), 1000);
+    const t = setTimeout(() => setLoading(false), 800);
     return () => clearTimeout(t);
   }, []);
 
-  const refresh = () => {
-    setLoading(true);
-    setTimeout(() => { setLoading(false); setLastUpdated(new Date()); }, 800);
-  };
-
   return (
-    <div className="p-6 max-w-6xl">
+    <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-8 min-h-screen">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 className="font-poppins font-bold text-2xl text-foreground">Operations Dashboard</h1>
-          <p className="font-inter text-xs text-muted-foreground mt-0.5">
-            Last updated: {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-          </p>
+          <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="flex items-center gap-3 mb-2">
+            <div className="w-10 h-10 rounded-xl bg-saffron/20 flex items-center justify-center border border-saffron/30 shadow-[0_0_15px_rgba(255,153,51,0.3)]">
+              <Activity className="text-saffron" size={20} />
+            </div>
+            <h1 className="font-poppins font-bold text-3xl text-white tracking-tight">System Core</h1>
+          </motion.div>
+          <p className="font-inter text-sm text-white/60">Real-time intelligent governance overview</p>
         </div>
-        <button
-          onClick={refresh}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B1F3A] text-white font-inter text-sm hover:opacity-90 transition-all focus:outline-none focus:ring-2 focus:ring-ring"
-          aria-label="Refresh data"
-        >
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          Refresh
-        </button>
       </div>
 
-      {/* Stats Grid */}
-      {loading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          {[0,1,2,3].map(i => <SkeletonStatCard key={i} />)}
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <StatCard label="Tokens Today" value={ANALYTICS_OVERVIEW.totalTokensToday.toLocaleString()} icon={<Ticket />} color="#FF9933" delta="+12%" delay={0.05} />
-          <StatCard label="Avg Wait Time" value={`${ANALYTICS_OVERVIEW.avgWaitTime} min`} icon={<Clock />} color="#1FA971" delta="-8min" delay={0.1} />
-          <StatCard label="Citizens Served" value={`${(ANALYTICS_OVERVIEW.citizensServed / 1000).toFixed(1)}K`} icon={<Users />} color="#0B1F3A" delay={0.15} />
-          <StatCard label="Satisfaction" value={`${ANALYTICS_OVERVIEW.satisfactionScore}%`} icon={<TrendingUp />} color="#4F46E5" delta="+3%" delay={0.2} />
-        </div>
-      )}
+      {/* Live Statistics Grid */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        {loading ? (
+          [...Array(6)].map((_, i) => <SkeletonStatCard key={i} />)
+        ) : (
+          <>
+            <StatCard label="Active Incidents" value={stats.activeIncidents} icon={<AlertTriangle />} color="#ef4444" delta="+2" delay={0.1} />
+            <StatCard label="Crowded Offices" value={stats.crowdedOffices} icon={<Users />} color="#f59e0b" delta="-3" delay={0.15} />
+            <StatCard label="Avg Wait (min)" value={stats.avgWaitTime} icon={<Clock />} color="#10b981" delta="-5m" delay={0.2} />
+            <StatCard label="Active Alerts" value={stats.activeAlerts} icon={<Bell />} color="#3b82f6" delay={0.25} />
+            <StatCard label="Registered Places" value={stats.registeredLocations} icon={<Building2 />} color="#8b5cf6" delay={0.3} />
+            <StatCard label="Monitoring Zones" value={stats.monitoringZones} icon={<Map />} color="#ec4899" delay={0.35} />
+          </>
+        )}
+      </div>
 
+      {/* Analytics Foundation */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Live Chart */}
-        <div className="lg:col-span-2 bg-white rounded-2xl p-5 card-shadow">
-          <div className="flex items-center justify-between mb-4">
+        {/* Queue Trend Chart */}
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}
+          className="lg:col-span-2 bg-white/5 backdrop-blur-md border border-white/10 rounded-3xl p-6 relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-blue-500/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
+          
+          <div className="flex items-center justify-between mb-6">
             <div>
-              <h3 className="font-poppins font-semibold text-base">Live Crowd Timeline</h3>
-              <p className="font-inter text-xs text-muted-foreground">Today's traffic pattern</p>
+              <h3 className="font-poppins font-bold text-lg text-white flex items-center gap-2">
+                <TrendingUp size={18} className="text-blue-400" />
+                Network Queue Trends
+              </h3>
+              <p className="font-inter text-xs text-white/50 mt-1">Live traffic across all sectors</p>
             </div>
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-trust-green/10 border border-trust-green/20">
-              <div className="w-1.5 h-1.5 rounded-full bg-trust-green pulse-green" />
-              <span className="font-inter text-xs text-trust-green font-medium">Live</span>
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
+              <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="font-inter text-xs font-medium text-emerald-400">Live AI Sync</span>
             </div>
           </div>
-          {loading ? (
-            <div className="shimmer h-40 rounded-xl bg-gray-200" />
-          ) : (
-            <ResponsiveContainer width="100%" height={160}>
-              <AreaChart data={HOURLY_CROWD_DATA}>
+          
+          <div className="h-[280px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={trends} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="adminCrowdGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0B1F3A" stopOpacity={0.2} />
-                    <stop offset="95%" stopColor="#0B1F3A" stopOpacity={0} />
+                  <linearGradient id="colorHospitals" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3}/>
+                    <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
+                  </linearGradient>
+                  <linearGradient id="colorBanks" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
+                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                  </linearGradient>
+                  <linearGradient id="colorRto" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3}/>
+                    <stop offset="95%" stopColor="#f59e0b" stopOpacity={0}/>
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" vertical={false} />
-                <XAxis dataKey="time" tick={{ fontSize: 9, fill: '#9CA3AF', fontFamily: 'Inter' }} axisLine={false} tickLine={false} interval={2} />
-                <YAxis hide />
-                <Tooltip content={<CustomTooltip />} />
-                <Area type="monotone" dataKey="crowd" stroke="#0B1F3A" strokeWidth={2} fill="url(#adminCrowdGrad)" dot={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" vertical={false} />
+                <XAxis dataKey="time" stroke="#ffffff40" fontSize={12} tickLine={false} axisLine={false} />
+                <YAxis stroke="#ffffff40" fontSize={12} tickLine={false} axisLine={false} />
+                <Tooltip content={<CustomTooltip />} cursor={{ stroke: '#ffffff20', strokeWidth: 1, strokeDasharray: '4 4' }} />
+                <Legend iconType="circle" wrapperStyle={{ fontSize: '12px', color: '#ffffff80', paddingTop: '10px' }} />
+                <Area type="monotone" dataKey="banks" stroke="#3b82f6" fillOpacity={1} fill="url(#colorBanks)" strokeWidth={2} />
+                <Area type="monotone" dataKey="hospitals" stroke="#ef4444" fillOpacity={1} fill="url(#colorHospitals)" strokeWidth={2} />
+                <Area type="monotone" dataKey="rto" name="RTOs" stroke="#f59e0b" fillOpacity={1} fill="url(#colorRto)" strokeWidth={2} />
               </AreaChart>
             </ResponsiveContainer>
-          )}
-        </div>
+          </div>
+        </motion.div>
 
-        {/* Live Queue */}
-        <div className="bg-white rounded-2xl p-5 card-shadow">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-poppins font-semibold text-base">Live Queue</h3>
-            <Link to="/admin/queue" className="font-inter text-xs text-saffron hover:opacity-80 flex items-center gap-0.5">
-              Manage <ChevronRight size={12} />
-            </Link>
+        {/* Office Congestion Analytics */}
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}
+          className="bg-white/5 backdrop-blur-md border border-white/10 rounded-3xl p-6 relative overflow-hidden">
+          <div className="absolute bottom-0 left-0 w-full h-1/2 bg-gradient-to-t from-saffron/5 to-transparent pointer-events-none" />
+          
+          <h3 className="font-poppins font-bold text-lg text-white mb-1 flex items-center gap-2">
+            <BarChart3 size={18} className="text-saffron" />
+            Sector Congestion
+          </h3>
+          <p className="font-inter text-xs text-white/50 mb-6">Current load distribution</p>
+          
+          <div className="h-[250px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={[
+                { name: 'Hospitals', load: 85, fill: '#ef4444' },
+                { name: 'Banks', load: 92, fill: '#3b82f6' },
+                { name: 'RTOs', load: 65, fill: '#f59e0b' },
+                { name: 'Aadhaar', load: 45, fill: '#10b981' },
+              ]} layout="vertical" margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="#ffffff10" />
+                <XAxis type="number" hide />
+                <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} stroke="#ffffff80" fontSize={12} width={70} />
+                <Tooltip cursor={{ fill: '#ffffff05' }} contentStyle={{ backgroundColor: '#0f2040', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }} />
+                <Bar dataKey="load" radius={[0, 4, 4, 0]} barSize={20} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-          <div className="space-y-2">
-            {loading ? (
-              [0,1,2,3].map(i => (
-                <div key={i} className="shimmer h-14 rounded-xl bg-gray-200" />
-              ))
-            ) : (
-              LIVE_TOKENS.map((token, i) => (
-                <LiveTokenRow key={token.id} token={token} index={i} />
-              ))
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-        {/* Announcements */}
-        <div className="bg-white rounded-2xl p-5 card-shadow">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-poppins font-semibold text-base flex items-center gap-2">
-              <Megaphone size={16} className="text-saffron" /> Announcements
-            </h3>
-            <button className="text-xs font-inter text-saffron hover:opacity-80 focus:outline-none">+ New</button>
-          </div>
-          <div className="space-y-3">
-            {ANNOUNCEMENTS.map((ann, i) => (
-              <motion.div
-                key={ann.id}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: i * 0.08 }}
-                className={`flex items-start gap-3 p-3 rounded-xl ${
-                  ann.type === 'warning' ? 'bg-amber-50 border border-amber-100' :
-                  ann.type === 'success' ? 'bg-emerald-50 border border-emerald-100' :
-                  'bg-blue-50 border border-blue-100'
-                }`}
-              >
-                <span className="mt-0.5">
-                  {ann.type === 'warning' ? <AlertTriangle size={14} className="text-amber-500" /> :
-                   ann.type === 'success' ? <CheckCircle size={14} className="text-emerald-500" /> :
-                   <Megaphone size={14} className="text-blue-500" />}
-                </span>
-                <div className="flex-1">
-                  <p className="font-inter text-sm text-foreground">{ann.text}</p>
-                  <p className="font-inter text-xs text-muted-foreground mt-0.5">{ann.time}</p>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-
-        {/* Quick Actions */}
-        <div className="bg-white rounded-2xl p-5 card-shadow">
-          <h3 className="font-poppins font-semibold text-base mb-4">Quick Actions</h3>
-          <div className="grid grid-cols-2 gap-3">
-            {[
-              { label: 'Pause Token Issue', icon: '⏸️', color: 'bg-red-50 border-red-100 text-red-600' },
-              { label: 'Open New Counter', icon: '➕', color: 'bg-emerald-50 border-emerald-100 text-emerald-600' },
-              { label: 'Post Announcement', icon: '📢', color: 'bg-amber-50 border-amber-100 text-amber-600' },
-              { label: 'Export Report', icon: '📊', color: 'bg-blue-50 border-blue-100 text-blue-600' },
-            ].map((action, i) => (
-              <button
-                key={i}
-                className={`flex flex-col items-start gap-2 p-4 rounded-xl border-2 hover:shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-ring ${action.color}`}
-                aria-label={action.label}
-              >
-                <span className="text-xl">{action.icon}</span>
-                <p className="font-inter font-medium text-xs">{action.label}</p>
-              </button>
-            ))}
-          </div>
-        </div>
+        </motion.div>
       </div>
     </div>
   );

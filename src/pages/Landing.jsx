@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  MapPin, Clock, Bell, ChevronRight, Zap, TrendingUp, Users, ArrowRight,
-  Sparkles, Brain, AlertTriangle, CheckCircle2, Navigation2, Activity,
-  ChevronUp, Timer, Eye
+import { Clock, Bell, ChevronRight, Zap, TrendingUp, Users, ArrowRight,
+  Sparkles, Brain, AlertTriangle, CheckCircle2, Navigation2, Activity, Timer
 } from 'lucide-react';
 import { OFFICES, CROWD_COLORS } from '@/data/mockOffices';
 import CrowdBadge from '@/components/ui/CrowdBadge';
 import { useLanguage } from '@/context/LanguageContext';
+import { useOfficeStore } from '@/context/OfficeStoreContext';
 
 const AI_INSIGHTS = [
   { id: 'insight1', icon: CheckCircle2, color: '#1FA971', bg: '#D1FAE5', textKey: 'landing.insight1', type: 'good' },
@@ -136,7 +135,14 @@ function NearbyCard({ office, delay }) {
 export default function Landing() {
   const [liveTime, setLiveTime] = useState(new Date());
   const [insightIdx, setInsightIdx] = useState(0);
-  const nearestOffice = OFFICES[0];
+  const { allOffices } = useOfficeStore();
+  const nearestOffice = allOffices && allOffices.length > 0 
+    ? [...allOffices].sort((a, b) => {
+        const aHasCam = (a.rawCameras?.length > 0 || a.cameras?.length > 0) ? 1 : 0;
+        const bHasCam = (b.rawCameras?.length > 0 || b.cameras?.length > 0) ? 1 : 0;
+        return bHasCam - aHasCam;
+      })[0] 
+    : OFFICES[0];
   const { t } = useLanguage();
 
   useEffect(() => {
@@ -290,7 +296,7 @@ export default function Landing() {
         
         {/* On desktop, show grid. On mobile, keep scrolling list */}
         <div className="flex md:grid md:grid-cols-3 lg:grid-cols-4 gap-4 overflow-x-auto pb-4 snap-x snap-mandatory">
-          {OFFICES.map((office, i) => (
+          {(allOffices && allOffices.length > 0 ? allOffices : OFFICES).slice(0, 8).map((office, i) => (
             <div key={office.id} className="snap-start shrink-0">
               <NearbyCard office={office} delay={0.1 + i * 0.05} />
             </div>

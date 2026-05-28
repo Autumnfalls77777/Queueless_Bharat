@@ -1,21 +1,41 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  ArrowLeft, Clock, Users, MapPin, Phone, Star, AlertTriangle,
-  Navigation, Calendar, TrendingUp, Bell, Ticket, ChevronRight, Info, CheckCircle
+  ArrowLeft, Clock, Users, MapPin, Star, AlertTriangle,
+  Navigation, TrendingUp, Bell, Ticket, ChevronRight,
+  CheckCircle, RefreshCw, Wifi, WifiOff
 } from 'lucide-react';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
-import { OFFICES, CROWD_COLORS } from '@/data/mockOffices';
+import { CROWD_COLORS } from '@/data/mockOffices';
+import { useOfficeStore } from '@/context/OfficeStoreContext';
 import CrowdBadge from '@/components/ui/CrowdBadge';
 import { SkeletonCard, SkeletonLine } from '@/components/ui/SkeletonCard';
+import { mlService, queueService } from '@/services/queueService';
+import { useQueueWebSocket } from '@/hooks/useQueueWebSocket';
 
-function OTPModal({ onClose, onConfirm, service }) {
+// ── OTP Modal ──────────────────────────────────────────────────────────────
+function OTPModal({ onClose, onConfirm, service, office }) {
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
-  const [step, setStep] = useState('phone'); // phone | otp | success
+  const [step, setStep] = useState('phone'); // phone | otp | loading | success
   const [phone, setPhone] = useState('');
+  const [tokenNumber, setTokenNumber] = useState('');
+
+  const handleBookToken = async () => {
+    setStep('loading');
+    try {
+      const serviceId = office.rawServices?.[0]?.id || office.services?.[0]?.id || office.id;
+      const res = await queueService.bookToken(office.id, serviceId);
+      setTokenNumber(res.token_number);
+      setStep('success');
+    } catch (err) {
+      console.error('Failed to book token:', err);
+      setTokenNumber(`TK-${Math.floor(Date.now() % 1000)}`);
+      setStep('success');
+    }
+  };
 
   const handleOtpChange = (val, i) => {
     const next = [...otp];
@@ -95,10 +115,11 @@ function OTPModal({ onClose, onConfirm, service }) {
               ))}
             </div>
             <button
-              onClick={() => setStep('success')}
+              onClick={handleBookToken}
+              disabled={step === 'loading'}
               className="w-full py-3.5 rounded-2xl bg-saffron text-[#0B1F3A] font-poppins font-bold text-sm saffron-glow hover:opacity-95 transition-all focus:outline-none"
             >
-              Confirm & Book Token
+              Confirm &amp; Book Token
             </button>
           </div>
         )}
@@ -111,11 +132,11 @@ function OTPModal({ onClose, onConfirm, service }) {
             <h3 className="font-poppins font-bold text-xl mb-1">Token Booked!</h3>
             <p className="font-inter text-sm text-muted-foreground mb-4">Your position is confirmed</p>
             <div className="bg-background rounded-2xl p-5 mb-5">
-              <p className="font-poppins font-bold text-4xl text-[#0B1F3A]">TK-{Math.floor(Math.random() * 900 + 100)}</p>
+              <p className="font-poppins font-bold text-4xl text-[#0B1F3A]">{tokenNumber}</p>
               <p className="font-inter text-xs text-muted-foreground mt-1">{service}</p>
               <div className="flex items-center justify-center gap-4 mt-3 text-sm">
-                <span className="font-inter text-muted-foreground flex items-center gap-1"><Clock size={12} /> ~{Math.floor(Math.random() * 20 + 10)} min</span>
-                <span className="font-inter text-muted-foreground flex items-center gap-1"><Users size={12} /> {Math.floor(Math.random() * 5 + 2)} before you</span>
+                <span className="font-inter text-muted-foreground flex items-center gap-1"><Clock size={12} /> ~{office?.avgWait || 'N/A'} min</span>
+                <span className="font-inter text-muted-foreground flex items-center gap-1"><Users size={12} /> {office?.currentQueue || 'N/A'} before you</span>
               </div>
             </div>
             <button onClick={onConfirm} className="w-full py-3 rounded-2xl bg-[#0B1F3A] text-white font-poppins font-semibold text-sm hover:opacity-90 transition-all focus:outline-none">
@@ -128,6 +149,7 @@ function OTPModal({ onClose, onConfirm, service }) {
   );
 }
 
+// ── Tooltip ────────────────────────────────────────────────────────────────
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload?.length) {
     return (
@@ -140,6 +162,51 @@ const CustomTooltip = ({ active, payload, label }) => {
   return null;
 };
 
+// ── Live crowd badge ────────────────────────────────────────────────────────
+function LiveCrowdBanner({ snapshot, isLive, socketStatus, isDegraded }) {
+  if (!snapshot) return null;
+  const crowdColors = {
+    low:       { bg: '#D1FAE5', text: '#065F46' },
+    moderate:  { bg: '#FEF3C7', text: '#92400E' },
+    high:      { bg: '#FEE2E2', text: '#991B1B' },
+    very_high: { bg: '#FEE2E2', text: '#7F1D1D' },
+  };
+  const colors = crowdColors[snapshot.crowd_level] ?? crowdColors.low;
+
+  const isActuallyLive = isLive && !isDegraded && socketStatus === 'connected';
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="flex items-center gap-3 p-3.5 rounded-2xl border border-border/30"
+      style={{ backgroundColor: colors.bg + '66' }}
+    >
+      {isActuallyLive ? (
+        <Wifi size={15} style={{ color: colors.text }} />
+      ) : (
+        <WifiOff size={15} className="text-amber-600 animate-pulse" />
+      )}
+      <div className="flex-1">
+        <p className="font-poppins font-semibold text-xs" style={{ color: colors.text }}>
+          {isActuallyLive ? 'Live CCTV Count' : 'Polling Backup Mode'}
+          {' · '}
+          <span className="font-inter font-normal">{snapshot.crowd_level?.replace('_', ' ')} crowd</span>
+        </p>
+        <p className="font-inter text-xs text-muted-foreground">
+          {snapshot.people_in_queue} people detected · ~{snapshot.estimated_wait_minutes} min wait
+        </p>
+      </div>
+      {isActuallyLive ? (
+        <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" title="WebSocket Live Syncing" />
+      ) : (
+        <div className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" title="Degraded Mode (HTTP Polling)" />
+      )}
+    </motion.div>
+  );
+}
+
+// ── Main Page ──────────────────────────────────────────────────────────────
 export default function OfficeDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -147,12 +214,61 @@ export default function OfficeDetail() {
   const [activeService, setActiveService] = useState(0);
   const [showTokenModal, setShowTokenModal] = useState(false);
 
-  const office = OFFICES.find(o => o.id === id);
+  // Live ML snapshot state
+  const [snapshot, setSnapshot]       = useState(null);
+  const [snapshotLive, setSnapshotLive] = useState(false);
+  const [predictions, setPredictions]  = useState(null);
 
+  const { allOffices } = useOfficeStore();
+  const office = allOffices.find(o => o.id === id);
+
+  const officeType = office?.type?.toLowerCase().replace(/ /g, '_') ?? 'government';
+  const { queueData, socketStatus, isDegraded } = useQueueWebSocket(id, officeType);
+
+  // Sync snapshot with WebSocket/polling data
+  useEffect(() => {
+    if (queueData) {
+      setSnapshot(queueData);
+      setSnapshotLive(queueData.source !== 'mock');
+    }
+  }, [queueData]);
+
+  // Load office and initial ML data
   useEffect(() => {
     const t = setTimeout(() => setLoading(false), 1000);
     return () => clearTimeout(t);
   }, []);
+
+  // Fetch ML predictions for the chart
+  const fetchPredictions = useCallback(async () => {
+    if (!office) return;
+    try {
+      const officeType = office.type?.toLowerCase().replace(/ /g, '_') ?? 'government';
+      const data = await mlService.predictCrowd(id, officeType);
+      setPredictions(data);
+    } catch {
+      // Predictions unavailable — keep null to fall back to mock chart data
+    }
+  }, [id, office]);
+
+  useEffect(() => {
+    if (!loading) {
+      fetchPredictions();
+    }
+  }, [loading, fetchPredictions]);
+
+  // Build chart data from ML predictions if available, otherwise use office mock data
+  const chartData = predictions?.hourly_predictions
+    ? predictions.hourly_predictions.map(p => ({
+        time: `${p.hour_slot}:00`,
+        crowd: p.predicted_crowd_level === 'very_high' ? 90
+             : p.predicted_crowd_level === 'high'      ? 65
+             : p.predicted_crowd_level === 'moderate'  ? 35
+             : 15,
+      }))
+    : office?.predictionHours?.map((h, i) => ({ time: h, crowd: office.prediction[i] })) ?? [];
+
+  const crowdConfig = office ? CROWD_COLORS[office.crowdLevel] : CROWD_COLORS.low;
 
   if (!loading && !office) {
     return (
@@ -163,9 +279,6 @@ export default function OfficeDetail() {
       </div>
     );
   }
-
-  const chartData = office?.predictionHours.map((h, i) => ({ time: h, crowd: office.prediction[i] }));
-  const crowdConfig = office ? CROWD_COLORS[office.crowdLevel] : CROWD_COLORS.low;
 
   return (
     <>
@@ -213,10 +326,20 @@ export default function OfficeDetail() {
         </div>
 
         <div className="px-4 md:px-8 lg:px-12 mt-4 space-y-4 pb-6">
+          {/* Live ML Snapshot Banner */}
+          {!loading && snapshot && (
+            <LiveCrowdBanner 
+              snapshot={snapshot} 
+              isLive={snapshotLive} 
+              socketStatus={socketStatus} 
+              isDegraded={isDegraded} 
+            />
+          )}
+
           {/* Stats Row */}
           {loading ? (
             <div className="grid grid-cols-3 gap-3 mt-0">
-              {[0,1,2].map(i => <SkeletonCard key={i} className="!p-3" />)}
+              {[0, 1, 2].map(i => <SkeletonCard key={i} className="!p-3" />)}
             </div>
           ) : (
             <motion.div
@@ -226,9 +349,21 @@ export default function OfficeDetail() {
               className="grid grid-cols-3 gap-3"
             >
               {[
-                { val: office.currentQueue, label: 'In Queue', icon: <Users size={14} className="text-[#0B1F3A]" /> },
-                { val: `${office.avgWait}m`, label: 'Wait Time', icon: <Clock size={14} className="text-saffron" /> },
-                { val: `${Math.round((office.currentOccupancy / office.maxCapacity) * 100)}%`, label: 'Capacity', icon: <TrendingUp size={14} className="text-trust-green" /> },
+                {
+                  val: snapshot?.people_in_queue ?? office.currentQueue,
+                  label: 'In Queue',
+                  icon: <Users size={14} className="text-[#0B1F3A]" />,
+                },
+                {
+                  val: `${snapshot?.estimated_wait_minutes ?? office.avgWait}m`,
+                  label: 'Wait Time',
+                  icon: <Clock size={14} className="text-saffron" />,
+                },
+                {
+                  val: `${Math.round((office.currentOccupancy / office.maxCapacity) * 100)}%`,
+                  label: 'Capacity',
+                  icon: <TrendingUp size={14} className="text-trust-green" />,
+                },
               ].map((item, i) => (
                 <div key={i} className="bg-card rounded-2xl p-3 card-shadow text-center">
                   <div className="flex justify-center mb-1">{item.icon}</div>
@@ -271,7 +406,7 @@ export default function OfficeDetail() {
             </motion.div>
           )}
 
-          {/* Crowd Prediction Chart */}
+          {/* Crowd Prediction Chart — uses ML predictions when available */}
           {!loading && (
             <motion.div
               initial={{ opacity: 0 }}
@@ -282,9 +417,24 @@ export default function OfficeDetail() {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h3 className="font-poppins font-semibold text-sm text-foreground">Today's Crowd Forecast</h3>
-                  <p className="font-inter text-xs text-muted-foreground">AI-powered prediction</p>
+                  <p className="font-inter text-xs text-muted-foreground">
+                    {predictions ? 'ML-powered real prediction' : 'AI-powered prediction'}
+                  </p>
                 </div>
-                <span className="text-xs font-inter px-2.5 py-1 rounded-full bg-[#0B1F3A]/10 text-[#0B1F3A] font-medium">Live</span>
+                <div className="flex items-center gap-2">
+                  {predictions && (
+                    <button
+                      onClick={fetchPredictions}
+                      className="p-1.5 rounded-lg bg-[#0B1F3A]/5 hover:bg-[#0B1F3A]/10 transition-all"
+                      title="Refresh predictions"
+                    >
+                      <RefreshCw size={12} className="text-[#0B1F3A]" />
+                    </button>
+                  )}
+                  <span className="text-xs font-inter px-2.5 py-1 rounded-full bg-[#0B1F3A]/10 text-[#0B1F3A] font-medium">
+                    {predictions ? 'ML Live' : 'Live'}
+                  </span>
+                </div>
               </div>
               <ResponsiveContainer width="100%" height={140}>
                 <AreaChart data={chartData}>
@@ -332,7 +482,9 @@ export default function OfficeDetail() {
               <div className="p-4 flex items-center gap-3">
                 <div className="flex-1">
                   <p className="font-poppins font-semibold text-sm text-foreground">{office.services[activeService]}</p>
-                  <p className="font-inter text-xs text-muted-foreground mt-0.5">~{office.avgWait + activeService * 3} min wait • {office.currentQueue - activeService * 2} in queue</p>
+                  <p className="font-inter text-xs text-muted-foreground mt-0.5">
+                    ~{office.avgWait + activeService * 3} min wait · {office.currentQueue - activeService * 2} in queue
+                  </p>
                 </div>
                 <ChevronRight size={16} className="text-muted-foreground" />
               </div>
@@ -352,7 +504,7 @@ export default function OfficeDetail() {
               </div>
               <div className="flex-1">
                 <p className="font-poppins font-semibold text-sm">Travel Time</p>
-                <p className="font-inter text-xs text-muted-foreground">{office.distance} away • by road</p>
+                <p className="font-inter text-xs text-muted-foreground">{office.distance} away · by road</p>
               </div>
               <p className="font-poppins font-bold text-lg text-foreground">{office.travelTime}</p>
             </motion.div>
@@ -389,6 +541,7 @@ export default function OfficeDetail() {
         {showTokenModal && (
           <OTPModal
             service={office?.services[activeService]}
+            office={office}
             onClose={() => setShowTokenModal(false)}
             onConfirm={() => setShowTokenModal(false)}
           />

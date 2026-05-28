@@ -1,0 +1,23 @@
+config:
+  target: "http://localhost:5000"
+  phases:
+    - duration: 60
+      arrivalRate: 10
+      rampTo: 50
+      name: "Phase 1: Ramping up system peak check load"
+  defaults:
+    headers:
+      Content-Type: "application/json"
+
+scenarios:
+  - name: "Simulate concurrent citizen cost lookups"
+    flow:
+      - post:
+          url: "/api/queue/calculate-cost"
+          json:
+            officeId: "off-delhi-central"
+            serviceId: "srv-passport-auth"
+            citizenLat: 28.6139
+            citizenLng: 77.2090
+            officeLat: 28.6560
+            officeLng: 77.2410

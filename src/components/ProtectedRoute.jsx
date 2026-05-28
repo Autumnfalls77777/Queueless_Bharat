@@ -3,6 +3,7 @@ import { Outlet, Navigate } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import { config } from '@/config';
+import OperationalState from '@/components/ui/OperationalState';
 
 const DefaultFallback = () => (
   <div className="fixed inset-0 flex items-center justify-center">
@@ -40,8 +41,17 @@ export default function ProtectedRoute({ allowedRoles, fallback = <DefaultFallba
   }
 
   if (allowedRoles && user && !allowedRoles.includes(user.role)) {
-    // Redirect to home if user does not have the required role
-    return <Navigate to="/" replace />;
+    return (
+      <OperationalState
+        status="access_restricted"
+        code="403"
+        title="Access Restricted"
+        description="You do not have the required permissions to view this secure administrative route. If you think this is a mistake, contact your supervisor."
+        actionLabel="Return Home"
+        onAction={() => window.location.href = '/'}
+        theme="light"
+      />
+    );
   }
 
   return <Outlet />;

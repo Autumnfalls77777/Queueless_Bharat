@@ -1,0 +1,92 @@
+// schema.prisma
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Office {
+  id          String   @id @default(uuid())
+  name        String
+  type        String   // e.g., "RTO", "Aadhaar_Centre", "Bank"
+  address     String
+  latitude    Float
+  longitude   Float
+  state       String
+  district    String
+  services    Service[]
+  snapshots   QueueSnapshot[]
+  predictions CrowdPrediction[]
+}
+
+model Service {
+  id        String   @id @default(uuid())
+  officeId  String
+  office    Office   @relation(fields: [officeId], references: [id])
+  name      String   // e.g., "New Driving License"
+  avgTime   Int      // Base calculation metric: Average service time in minutes
+}
+
+model QueueSnapshot {
+  id               String   @id @default(uuid())
+  officeId         String
+  office           Office   @relation(fields: [officeId], references: [id])
+  serviceId        String
+  timestamp        DateTime @default(now())
+  peopleCount      Int      @default(0)
+  estimatedWaitMin Int      @default(0)
+  source           String   @default("MANUAL") // "CV" or "MANUAL"
+  identityHash     String?
+  queueNumber      Int?
+  status           String   @default("ACTIVE")
+  createdAt        DateTime @default(now())
+}
+
+model CrowdPrediction {
+  id             String   @id @default(uuid())
+  officeId       String
+  office         Office   @relation(fields: [officeId], references: [id])
+  date           DateTime
+  hourSlot       Int      // 0-23 representing time windows
+  predictedLevel String   // LOW, MODERATE, HIGH, VERY_HIGH
+}
+
+model Camera {
+  id           String         @id @default(uuid())
+  officeId     String
+  serviceId    String
+  rtspUrl      String         // Connection string: rtsp://admin:pass@ip:port/stream
+  status       CameraStatus   @default(ONLINE)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  analytics    CctvAnalytics[]
+
+  @@unique([officeId, serviceId])
+}
+
+model CctvAnalytics {
+  id           String   @id @default(uuid())
+  cameraId     String
+  camera       Camera   @relation(fields: [cameraId], references: [id], onDelete: Cascade)
+  detectedHeadcount Int   // People detected in the queue frame
+  anomalyFlag  Boolean  @default(false) // True if headcount doesn't match active tokens
+  recordedAt   DateTime @default(now())
+}
+
+enum CameraStatus {
+  ONLINE
+  OFFLINE
+  MAINTENANCE
+}
+
+model StateHolidayCalendar {
+  id          String   @id @default(uuid())
+  state       String   // e.g., "Delhi", "Madhya Pradesh", "Maharashtra"
+  date        String   // Unique timestamp identifier formatted exactly as "YYYY-MM-DD"
+  holidayName String   // e.g., "Republic Day", "Independence Day"
+  createdAt   DateTime @default(now())
+
+  @@unique([state, date])
+}

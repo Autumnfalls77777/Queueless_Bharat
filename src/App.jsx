@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useState } from 'react';
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
@@ -14,6 +14,8 @@ import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import { AccessibilityProvider } from '@/context/AccessibilityContext';
 import { LanguageProvider } from '@/context/LanguageContext';
 import LanguagePopup from '@/components/ui/LanguagePopup';
+import AlertCenter from '@/components/ui/AlertCenter';
+import { OfficeStoreProvider } from '@/context/OfficeStoreContext';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import ProtectedRoute from '@/components/ProtectedRoute';
 
@@ -31,10 +33,12 @@ const Profile = React.lazy(() => import('@/pages/Profile'));
 const CitizenAuth = React.lazy(() => import('@/pages/CitizenAuth'));
 
 // Lazy load Admin Pages
-const AdminDashboard = React.lazy(() => import('@/pages/admin/AdminDashboard'));
-const AdminQueue = React.lazy(() => import('@/pages/admin/AdminQueue'));
-const AdminAnalytics = React.lazy(() => import('@/pages/admin/AdminAnalytics'));
-const Login = React.lazy(() => import('@/pages/Login'));
+const AdminDashboard     = React.lazy(() => import('@/pages/admin/AdminDashboard'));
+const AdminQueue         = React.lazy(() => import('@/pages/admin/AdminQueue'));
+const AdminAnalytics     = React.lazy(() => import('@/pages/admin/AdminAnalytics'));
+const AdminOfficeManager = React.lazy(() => import('@/pages/admin/AdminOfficeManager'));
+const AdminServices      = React.lazy(() => import('@/pages/admin/AdminServices'));
+const Login              = React.lazy(() => import('@/pages/Login'));
 
 const LoadingFallback = () => (
   <div className="fixed inset-0 flex items-center justify-center bg-background">
@@ -84,6 +88,8 @@ const AuthenticatedApp = () => {
             <Route index element={<AdminDashboard />} />
             <Route path="queue" element={<AdminQueue />} />
             <Route path="analytics" element={<AdminAnalytics />} />
+            <Route path="offices" element={<AdminOfficeManager />} />
+            <Route path="services" element={<AdminServices />} />
           </Route>
         </Route>
 
@@ -94,17 +100,21 @@ const AuthenticatedApp = () => {
 };
 
 function App() {
+  const [splashFinished, setSplashFinished] = useState(false);
   return (
     <ErrorBoundary>
       <AuthProvider>
         <QueryClientProvider client={queryClientInstance}>
           <LanguageProvider>
             <AccessibilityProvider>
-              <Router future={routerFutureFlags}>
-                <AuthenticatedApp />
-                <LanguagePopup />
-              </Router>
-              <Toaster />
+              <OfficeStoreProvider>
+                <Router future={routerFutureFlags}>
+                  <AlertCenter />
+                  <AuthenticatedApp />
+                  <LanguagePopup />
+                </Router>
+                <Toaster />
+              </OfficeStoreProvider>
             </AccessibilityProvider>
           </LanguageProvider>
         </QueryClientProvider>

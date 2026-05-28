@@ -202,16 +202,6 @@ export const translations = {
     'category.Railway': 'Railway',
     'category.Hospital': 'Hospital',
     'category.Other': 'Other',
-    // AI Insights
-    'landing.insight1': 'Best time to visit Aadhaar office is 10–11:30 AM today',
-    'landing.insight2': 'RTO Mumbai currently overloaded — avoid till 3 PM',
-    'landing.insight3': 'Passport Seva Kendra has only 15 in queue right now',
-    'landing.prediction1': 'Expect low crowds throughout the day. Best window: 10–11:30 AM.',
-    'landing.prediction2': 'Very crowded today. Visit tomorrow morning for 60% shorter wait.',
-    'landing.prediction3': 'Moderate crowd. Lunch hour (1-2 PM) is typically least busy.',
-    'landing.prediction4': 'Moderate. Avoid 6-8 AM and 5-7 PM peak commute windows.',
-    'landing.prediction5': 'Always crowded. Arrive before 8 AM for shortest wait. Online pre-registration recommended.',
-    'landing.prediction6': 'Low crowd. Appointment-based system keeps queues short. Carry all documents.',
   },
   hi: {
     // Navigation

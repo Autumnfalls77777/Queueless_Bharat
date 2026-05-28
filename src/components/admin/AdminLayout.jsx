@@ -7,7 +7,7 @@ export default function AdminLayout() {
   const location = useLocation();
 
   return (
-    <div className="flex h-screen bg-[#EEF2F7] overflow-hidden">
+    <div className="flex h-screen bg-[#071020] overflow-hidden">
       <AdminSidebar />
       <main className="flex-1 overflow-y-auto">
         <AnimatePresence mode="wait">

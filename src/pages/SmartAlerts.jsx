@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Bell, CheckCircle2, Smartphone, MessageSquare, Mail, Zap,
   TrendingDown, AlertTriangle, Clock, CalendarX, Ticket, ArrowRight,
-  Shield, ChevronRight, Users
+  Shield
 } from 'lucide-react';
 import { OFFICES } from '@/data/mockOffices';
 import CrowdBadge from '@/components/ui/CrowdBadge';
