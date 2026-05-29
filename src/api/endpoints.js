@@ -20,6 +20,12 @@ export const ENDPOINTS = {
     CALCULATE_COST: '/api/v1/public/queues/calculate-cost',
     BOOK:           '/api/v1/tokens/book',
   },
+  TICKETS: {
+    SUBMIT: '/api/tickets',
+    LIST:   '/api/tickets',
+    USER_LIST: (email) => `/api/tickets/user/${encodeURIComponent(email)}`,
+    UPDATE_STATUS: (id) => `/api/tickets/${id}`,
+  },
 };
 
 // ── Python ML service endpoints (port 8001) ──────────────────────────────────

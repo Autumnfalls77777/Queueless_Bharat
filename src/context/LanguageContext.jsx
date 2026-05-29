@@ -44,7 +44,7 @@ export const translations = {
     // Analytics
     'analytics.aiIntelligence': 'AI Intelligence',
     'analytics.title': 'Crowd Insights',
-    'analytics.desc': 'Predictive analytics across 156+ offices',
+    'analytics.desc': 'Live CCTV analytics from monitored offices',
     'analytics.liveMonitoring': 'Live monitoring active',
     'analytics.tabs.today': 'today',
     'analytics.tabs.week': 'week',
@@ -201,6 +201,7 @@ export const translations = {
     'category.Bank': 'Bank',
     'category.Railway': 'Railway',
     'category.Hospital': 'Hospital',
+    'category.government': 'Government',
     'category.Other': 'Other',
   },
   hi: {
@@ -398,6 +399,7 @@ export const translations = {
     'category.Bank': 'बैंक',
     'category.Railway': 'रेलवे',
     'category.Hospital': 'अस्पताल',
+    'category.government': 'सरकारी',
     'category.Other': 'अन्य',
   }
 };

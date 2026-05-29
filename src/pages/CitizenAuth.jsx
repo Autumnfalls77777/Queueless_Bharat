@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mail, Lock, CreditCard, Chrome, ScanFace, ArrowLeft, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAuth } from '@/lib/AuthContext';
 
 const BG_EXTENSIONS = ['.mp4', '.png', '.gif', '.jpg', '.jpeg', '.webp'];
 
@@ -68,14 +69,15 @@ export default function CitizenAuth() {
 
   const navigate = useNavigate();
   const { t } = useLanguage();
+  const { login } = useAuth();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
 
-    // Format Aadhaar: strip spaces and verify exactly 12 numeric digits
+    // Aadhaar is optional; validate only when the user provides it.
     const cleanAadhaar = formData.aadhaar.replace(/\s+/g, '');
-    if (!/^\d{12}$/.test(cleanAadhaar)) {
+    if (cleanAadhaar && !/^\d{12}$/.test(cleanAadhaar)) {
       setErrorMsg('Aadhaar number must be exactly 12 numeric digits.');
       return;
     }
@@ -94,7 +96,17 @@ export default function CitizenAuth() {
     }
 
     setLoading(true);
-    // Simulating API call
+    if (isLogin) {
+      const result = await login(formData.email, formData.password);
+      setLoading(false);
+      if (result.success) {
+        navigate('/profile');
+      } else {
+        setErrorMsg(result.error || 'Authentication failed. Please verify your credentials.');
+      }
+      return;
+    }
+
     setTimeout(() => {
       setLoading(false);
       navigate('/profile');
@@ -183,12 +195,11 @@ export default function CitizenAuth() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block font-inter text-sm font-medium text-foreground mb-1.5">{t('auth.aadhaar')}</label>
+              <label className="block font-inter text-sm font-medium text-foreground mb-1.5">{t('auth.aadhaar')} <span className="text-muted-foreground font-normal">(optional)</span></label>
               <div className="relative">
                 <CreditCard size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <input 
                   type="text"
-                  required
                   value={formData.aadhaar}
                   onChange={e => setFormData({...formData, aadhaar: e.target.value})}
                   className="w-full pl-12 pr-4 py-3.5 bg-card border border-border/50 rounded-xl font-inter text-base outline-none focus:border-saffron focus:ring-1 focus:ring-saffron transition-all"

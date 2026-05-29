@@ -15,21 +15,39 @@ export default function CrowdBadge({ level, size = 'sm', pulse = false }) {
     low: 'bg-emerald-500',
     moderate: 'bg-amber-500',
     heavy: 'bg-red-500',
+    offline: 'bg-gray-400',
   };
 
   const { t } = useLanguage();
+
+  if (!level || level === 'null' || level === 'offline') {
+    return (
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full font-inter font-medium border ${sizes[size]}`}
+        style={{ backgroundColor: '#f3f4f6', color: '#6b7280', borderColor: '#d1d5db' }}
+        role="status"
+        aria-label="Crowd level: Offline"
+      >
+        <span className={`w-1.5 h-1.5 rounded-full ${dotColors.offline}`} />
+        N/A
+      </span>
+    );
+  }
+
+  const translated = t(`crowd.${level}`);
+  const displayLabel = translated !== `crowd.${level}` ? translated : (level ? level.charAt(0).toUpperCase() + level.slice(1) : '');
 
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full font-inter font-medium border ${sizes[size]}`}
       style={{ backgroundColor: config.light, color: config.text, borderColor: config.bg + '40' }}
       role="status"
-      aria-label={`Crowd level: ${t(`crowd.${level}`)}`}
+      aria-label={`Crowd level: ${displayLabel}`}
     >
       <span
         className={`w-1.5 h-1.5 rounded-full ${dotColors[level]} ${pulse ? (level === 'heavy' ? 'pulse-red' : level === 'low' ? 'pulse-green' : '') : ''}`}
       />
-      {t(`crowd.${level}`)}
+      {displayLabel}
     </span>
   );
 }

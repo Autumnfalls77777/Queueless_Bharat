@@ -1,0 +1,9 @@
+{
+    "office_id": "local-office-af4cffff-85a8-44a8-8fa2-81da5a1f39d5",
+    "camera_id": "CAM-localofficea",
+    "office_type": "railway",
+    "snapshot_timestamp": "2026-05-28T19:30:12.357750+05:30",
+    "people_in_queue": 11,
+    "source": "cctv",
+    "confidence_score": 0.9
+}

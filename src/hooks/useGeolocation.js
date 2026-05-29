@@ -1,34 +1,62 @@
 /**
- * useGeolocation — replaces the raw navigator.geolocation calls in
- * AdminOfficeManager.jsx.  Resolves quickly with a fallback so the
+ * useGeolocation — resolves quickly with a fallback so the
  * "Detecting coordinates…" spinner never hangs forever.
  *
- * Usage:
- *   const { center, locationReady, locationError } = useGeolocation();
+ * Exports both the new API (center / locationReady / locationError)
+ * and a compatibility shim for code that uses:
+ *   const { location, requestLocation } = useGeolocation();
+ *   requestLocation().then(([lat, lng]) => ...)
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
-// Default to New Delhi if the browser won't / can't share location
-const DEFAULT_CENTER = [28.6139, 77.2090];
+const DEFAULT_CENTER = [23.3022, 81.3568];
 const GEOLOCATION_TIMEOUT_MS = 8000;
 
+function readCachedLocation(fallbackCenter) {
+  try {
+    const cached = localStorage.getItem('locationCache') || localStorage.getItem('userCoords');
+    if (!cached) return fallbackCenter;
+    const parsed = JSON.parse(cached);
+    if (Array.isArray(parsed) && Number.isFinite(Number(parsed[0])) && Number.isFinite(Number(parsed[1]))) {
+      return [Number(parsed[0]), Number(parsed[1])];
+    }
+  } catch {
+    // Ignore corrupt cached coordinates.
+  }
+  return fallbackCenter;
+}
+
+function persistLocation(coords) {
+  try {
+    localStorage.setItem('locationCache', JSON.stringify(coords));
+    localStorage.setItem('userCoords', JSON.stringify(coords));
+    localStorage.setItem('locationSet', 'true');
+  } catch {
+    // Storage can be unavailable; in-memory state still works.
+  }
+}
+
 export function useGeolocation(fallbackCenter = DEFAULT_CENTER) {
-  const [center, setCenter] = useState(null);
+  const initialCenter = readCachedLocation(fallbackCenter);
+  const [center, setCenter] = useState(initialCenter);
   const [locationReady, setLocationReady] = useState(false);
   const [locationError, setLocationError] = useState(null);
+  // Store resolved coords so requestLocation() can return immediately if already known
+  const resolvedRef = useRef(initialCenter);
 
   useEffect(() => {
     if (!navigator.geolocation) {
-      setCenter(fallbackCenter);
+      resolvedRef.current = initialCenter;
+      setCenter(initialCenter);
       setLocationError('Geolocation not supported — using default location');
       setLocationReady(true);
       return;
     }
 
-    // Hard timeout so we never spin forever
     const fallbackTimer = setTimeout(() => {
-      if (!locationReady) {
-        setCenter(fallbackCenter);
+      if (!resolvedRef.current) {
+        resolvedRef.current = initialCenter;
+        setCenter(initialCenter);
         setLocationError('Location timed out — showing default area');
         setLocationReady(true);
       }
@@ -37,13 +65,17 @@ export function useGeolocation(fallbackCenter = DEFAULT_CENTER) {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         clearTimeout(fallbackTimer);
-        setCenter([pos.coords.latitude, pos.coords.longitude]);
+        const coords = [pos.coords.latitude, pos.coords.longitude];
+        resolvedRef.current = coords;
+        persistLocation(coords);
+        setCenter(coords);
         setLocationError(null);
         setLocationReady(true);
       },
       (err) => {
         clearTimeout(fallbackTimer);
-        setCenter(fallbackCenter);
+        resolvedRef.current = initialCenter;
+        setCenter(initialCenter);
         setLocationError(`Location unavailable (${err.message}) — showing default area`);
         setLocationReady(true);
       },
@@ -51,7 +83,56 @@ export function useGeolocation(fallbackCenter = DEFAULT_CENTER) {
     );
 
     return () => clearTimeout(fallbackTimer);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
-  return { center, locationReady, locationError };
+  /**
+   * Compatibility shim: returns a Promise<[lat, lng]>.
+   * If location is already resolved, resolves immediately.
+   * Otherwise waits up to GEOLOCATION_TIMEOUT_MS then falls back.
+   */
+  const requestLocation = useCallback(() => {
+    if (resolvedRef.current) {
+      return Promise.resolve(resolvedRef.current);
+    }
+
+    return new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        resolve(initialCenter);
+        return;
+      }
+
+      const timer = setTimeout(() => {
+        resolve(initialCenter);
+      }, GEOLOCATION_TIMEOUT_MS);
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          clearTimeout(timer);
+          const coords = [pos.coords.latitude, pos.coords.longitude];
+          resolvedRef.current = coords;
+          persistLocation(coords);
+          setCenter(coords);
+          setLocationError(null);
+          setLocationReady(true);
+          resolve(coords);
+        },
+        (err) => {
+          clearTimeout(timer);
+          setLocationError(`Location unavailable (${err.message}) â€” using saved/default area`);
+          resolve(initialCenter);
+        },
+        { timeout: GEOLOCATION_TIMEOUT_MS - 500, maximumAge: 60_000 }
+      );
+    });
+  }, [initialCenter]);
+
+  return {
+    // New API
+    center,
+    locationReady,
+    locationError,
+    // Compat API (AdminOfficeManager uses these)
+    location: center,
+    requestLocation,
+  };
 }

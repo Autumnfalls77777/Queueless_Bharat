@@ -2,6 +2,7 @@ import './load-env.js';
 import express from 'express';
 import cors from 'cors';
 import queueRouter from './routes/queue.routes.js';
+import ticketsRouter from './routes/tickets.routes.js';
 import { startCctvMonitoringEngine } from './services/cctv.worker.js';
 
 const app = express();
@@ -26,6 +27,7 @@ app.get('/health', (_req, res) => res.json({ status: 'ok', service: 'queueless-b
 
 // Mount the queue management routes to the api namespace
 app.use('/api/queue', queueRouter);
+app.use('/api/tickets', ticketsRouter);
 
 const PORT = process.env.PORT || 5001;
 app.listen(PORT, () => {

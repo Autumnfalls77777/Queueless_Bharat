@@ -35,6 +35,7 @@ def create_app() -> FastAPI:
     from fastapi.staticfiles import StaticFiles
     import os
     os.makedirs("data", exist_ok=True)
+    os.makedirs("data/uploads", exist_ok=True)
     app.mount("/static", StaticFiles(directory="data"), name="static")
     
     @app.on_event("startup")

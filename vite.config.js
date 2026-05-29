@@ -8,6 +8,28 @@ export default defineConfig({
   plugins: [
     react(),
   ],
+  server: {
+    watch: {
+      ignored: [
+        '**/backend/**',
+        '**/py_ml/**',
+        '**/.tmp/**',
+        '**/dist/**',
+      ],
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          charts: ['recharts'],
+          motion: ['framer-motion'],
+          maps: ['leaflet', 'react-leaflet'],
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

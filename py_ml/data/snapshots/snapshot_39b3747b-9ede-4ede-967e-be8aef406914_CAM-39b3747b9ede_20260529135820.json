@@ -1,0 +1,12 @@
+{
+    "office_id": "39b3747b-9ede-4ede-967e-be8aef406914",
+    "camera_id": "CAM-39b3747b9ede",
+    "office_type": "railway",
+    "snapshot_timestamp": "2026-05-29T13:58:20.772004+05:30",
+    "people_in_queue": 10,
+    "estimated_wait_minutes": 30.0,
+    "crowd_level": "low",
+    "crowd_level_score": 1,
+    "wait_time_confidence": "high",
+    "source": "cctv"
+}

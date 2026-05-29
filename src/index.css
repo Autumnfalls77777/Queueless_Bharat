@@ -6,7 +6,6 @@
 
 @layer base {
   :root {
-    /* Brand Colors */
     --navy: 213 72% 14%;
     --navy-light: 213 60% 20%;
     --saffron: 37 100% 60%;
@@ -16,8 +15,6 @@
     --warning-amber: 45 100% 48%;
     --error-red: 356 76% 57%;
     --muted-gray: 220 9% 46%;
-
-    /* Shadcn tokens */
     --background: 220 30% 95%;
     --foreground: 213 72% 14%;
     --card: 0 0% 100%;
@@ -46,8 +43,6 @@
     --sidebar-accent-foreground: 210 40% 98%;
     --sidebar-border: 213 60% 25%;
     --sidebar-ring: 37 100% 60%;
-
-    /* Chart colors */
     --chart-1: 37 100% 60%;
     --chart-2: 155 66% 37%;
     --chart-3: 213 72% 55%;
@@ -77,28 +72,22 @@
     --border: 0 0% 40%;
   }
 
-  .large-text {
-    font-size: 18px;
-  }
+  .large-text { font-size: 18px; }
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
+  * { @apply border-border outline-ring/50; }
   html, body {
     @apply bg-background text-foreground font-inter w-full min-h-screen m-0 p-0;
     -webkit-font-smoothing: antialiased;
     scroll-behavior: smooth;
   }
-  h1, h2, h3, h4, h5, h6 {
-    @apply font-poppins;
-  }
+  h1, h2, h3, h4, h5, h6 { @apply font-poppins; }
 }
 
 @layer utilities {
   .font-poppins { font-family: 'Poppins', sans-serif; }
-  .font-inter { font-family: 'Inter', sans-serif; }
+  .font-inter   { font-family: 'Inter', sans-serif; }
 
   .glass {
     background: rgba(255, 255, 255, 0.12);
@@ -120,82 +109,62 @@
     animation: shimmer 1.5s infinite;
   }
 
-  .crowd-green { @apply bg-emerald-500/20 text-emerald-700 border-emerald-500/30; }
+  .crowd-green  { @apply bg-emerald-500/20 text-emerald-700 border-emerald-500/30; }
   .crowd-yellow { @apply bg-amber-500/20 text-amber-700 border-amber-500/30; }
-  .crowd-red { @apply bg-red-500/20 text-red-700 border-red-500/30; }
+  .crowd-red    { @apply bg-red-500/20 text-red-700 border-red-500/30; }
 
-  .nav-gradient {
-    background: linear-gradient(135deg, #0B1F3A 0%, #122B52 100%);
-  }
-
-  .hero-gradient {
-    background: linear-gradient(135deg, #0B1F3A 0%, #1a3a6b 50%, #0d2845 100%);
-  }
-  .dark .hero-gradient {
-    background: linear-gradient(135deg, #1f2937 0%, #374151 50%, #111827 100%);
-  }
+  .nav-gradient  { background: linear-gradient(135deg, #0B1F3A 0%, #122B52 100%); }
+  .hero-gradient { background: linear-gradient(135deg, #0B1F3A 0%, #1a3a6b 50%, #0d2845 100%); }
+  .dark .hero-gradient { background: linear-gradient(135deg, #1f2937 0%, #374151 50%, #111827 100%); }
 
   .saffron-glow {
     box-shadow: 0 0 20px rgba(255, 153, 51, 0.4), 0 4px 16px rgba(255, 153, 51, 0.2);
   }
 
-  .card-shadow {
-    box-shadow: 0 2px 16px rgba(11, 31, 58, 0.08), 0 1px 4px rgba(11, 31, 58, 0.04);
-  }
+  .card-shadow    { box-shadow: 0 2px 16px rgba(11,31,58,0.08), 0 1px 4px rgba(11,31,58,0.04); }
+  .card-shadow-lg { box-shadow: 0 8px 32px rgba(11,31,58,0.12), 0 2px 8px rgba(11,31,58,0.06); }
 
-  .card-shadow-lg {
-    box-shadow: 0 8px 32px rgba(11, 31, 58, 0.12), 0 2px 8px rgba(11, 31, 58, 0.06);
-  }
-
-  .pulse-green {
-    animation: pulseGreen 2s infinite;
-  }
-
-  .pulse-red {
-    animation: pulseRed 1.5s infinite;
-  }
+  .pulse-green { animation: pulseGreen 2s infinite; }
+  .pulse-red   { animation: pulseRed 1.5s infinite; }
 }
 
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+/* ════════════════════════════════════════════════════════
+   MAP PAGE WRAPPER
+   Provides the border/showcase treatment WITHOUT using
+   overflow:hidden (which breaks Leaflet tile rendering).
+   We use box-shadow + a pseudo-element border instead.
+   ════════════════════════════════════════════════════════ */
+.map-page-wrapper {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  isolation: isolate; /* Fixes Leaflet rendering issues on some Webkit browsers */
+  border: 1.5px solid rgba(255, 153, 51, 0.30);
+  box-shadow:
+    0 12px 48px rgba(11, 31, 58, 0.18),
+    0 2px 8px rgba(11, 31, 58, 0.08);
 }
 
-@keyframes pulseGreen {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(31, 169, 113, 0.5); }
-  50% { box-shadow: 0 0 0 8px rgba(31, 169, 113, 0); }
+/* Corner bracket accents — decorative only, pointer-events off */
+.map-corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  z-index: 10;
+  pointer-events: none;
 }
+.map-corner-tl { top: -1px;  left: -1px;  border-top: 2px solid rgba(255,153,51,0.6); border-left:  2px solid rgba(255,153,51,0.6); border-top-left-radius:     20px; }
+.map-corner-tr { top: -1px;  right: -1px; border-top: 2px solid rgba(255,153,51,0.6); border-right: 2px solid rgba(255,153,51,0.6); border-top-right-radius:    20px; }
+.map-corner-bl { bottom: -1px; left: -1px;  border-bottom: 2px solid rgba(255,153,51,0.6); border-left:  2px solid rgba(255,153,51,0.6); border-bottom-left-radius:  20px; }
+.map-corner-br { bottom: -1px; right: -1px; border-bottom: 2px solid rgba(255,153,51,0.6); border-right: 2px solid rgba(255,153,51,0.6); border-bottom-right-radius: 20px; }
 
-@keyframes pulseRed {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(230, 57, 70, 0.5); }
-  50% { box-shadow: 0 0 0 8px rgba(230, 57, 70, 0); }
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-8px); }
-}
-
-.float-animation { animation: float 4s ease-in-out infinite; }
-
-/* Scrollbar */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; }
-::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-/* Leaflet Futuristic Overrides */
+/* ════════════════════════════════════════
+   LEAFLET OVERRIDES
+   ════════════════════════════════════════ */
 .leaflet-container {
   background: #071020 !important;
   font-family: 'Inter', sans-serif !important;
+  border-radius: 20px; /* Restored border-radius */
 }
 
 .custom-neon-marker {
@@ -204,19 +173,55 @@
 }
 
 .leaflet-popup-content-wrapper {
-  background: rgba(11, 31, 58, 0.95) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 15px rgba(255, 153, 51, 0.2) !important;
-  backdrop-filter: blur(10px) !important;
+  background: rgba(7, 16, 32, 0.97) !important;
+  border: 1px solid rgba(255, 153, 51, 0.22) !important;
+  box-shadow:
+    0 4px 20px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(255,255,255,0.05),
+    0 0 20px rgba(255,153,51,0.10) !important;
+  backdrop-filter: blur(12px) !important;
   border-radius: 16px !important;
   color: #ffffff !important;
 }
 
 .leaflet-popup-tip {
-  background: rgba(11, 31, 58, 0.95) !important;
-  border: 1px solid rgba(255, 255, 255, 0.05) !important;
+  background: rgba(7, 16, 32, 0.97) !important;
 }
 
-.leaflet-popup-close-button span {
-  color: #ffffff !important;
+.leaflet-popup-close-button span { color: #ffffff !important; }
+
+/* ════════════════════════════════════════
+   ANIMATIONS
+   ════════════════════════════════════════ */
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
 }
+
+@keyframes pulseGreen {
+  0%, 100% { box-shadow: 0 0 0 0   rgba(31,169,113,0.5); }
+  50%       { box-shadow: 0 0 0 8px rgba(31,169,113,0);   }
+}
+
+@keyframes pulseRed {
+  0%, 100% { box-shadow: 0 0 0 0   rgba(230,57,70,0.5); }
+  50%       { box-shadow: 0 0 0 8px rgba(230,57,70,0);   }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0px);  }
+  50%       { transform: translateY(-8px); }
+}
+
+.float-animation { animation: float 4s ease-in-out infinite; }
+
+/* ════════════════════════════════════════
+   SCROLLBARS
+   ════════════════════════════════════════ */
+::-webkit-scrollbar          { width: 6px; height: 6px; }
+::-webkit-scrollbar-track    { background: transparent; }
+::-webkit-scrollbar-thumb    { background: #CBD5E1; border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

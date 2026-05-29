@@ -165,6 +165,18 @@ async def get_office_cameras(office_id: UUID, db: AsyncSession = Depends(get_db)
 
 @router.post("/{office_id}/cameras", response_model=CameraRead, status_code=status.HTTP_201_CREATED)
 async def create_office_camera(office_id: UUID, camera_in: CameraCreate, db: AsyncSession = Depends(get_db)):
+    # Check if a camera already exists for this office and service to prevent duplicate violations
+    stmt = select(Camera).where(Camera.office_id == office_id, Camera.service_id == camera_in.service_id)
+    result = await db.execute(stmt)
+    existing_camera = result.scalar_one_or_none()
+    if existing_camera:
+        existing_camera.rtsp_url = camera_in.rtsp_url
+        if camera_in.status:
+            existing_camera.status = camera_in.status
+        await db.commit()
+        await db.refresh(existing_camera)
+        return existing_camera
+
     camera = Camera(**camera_in.model_dump(), office_id=office_id)
     db.add(camera)
     await db.commit()

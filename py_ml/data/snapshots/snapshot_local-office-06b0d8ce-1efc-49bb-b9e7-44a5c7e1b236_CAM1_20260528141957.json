@@ -1,0 +1,12 @@
+{
+    "office_id": "local-office-06b0d8ce-1efc-49bb-b9e7-44a5c7e1b236",
+    "camera_id": "CAM1",
+    "office_type": "hospital",
+    "snapshot_timestamp": "2026-05-28T14:19:57.763326+05:30",
+    "people_in_queue": 9,
+    "estimated_wait_minutes": 135.0,
+    "crowd_level": "low",
+    "crowd_level_score": 1,
+    "wait_time_confidence": "high",
+    "source": "cctv"
+}

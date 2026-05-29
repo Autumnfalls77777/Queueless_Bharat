@@ -4,6 +4,17 @@ import { useOfficeStore } from '../context/OfficeStoreContext';
 import { config } from '../config';
 
 const ML_API_URL = 'http://localhost:8001';
+const ML_OFFICE_TYPES = new Set(['government', 'bank', 'hospital', 'railway', 'post_office', 'rto']);
+
+function getMlOfficeType(type) {
+  const normalized = (type || 'government').toLowerCase();
+  return ML_OFFICE_TYPES.has(normalized) ? normalized : 'government';
+}
+
+function getOfficeCameraId(officeId) {
+  const clean = String(officeId || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 12);
+  return `CAM-${clean || 'DEFAULT'}`;
+}
 
 // ── Upload a video file to the ML API and return its served URL ────────────
 export async function uploadVideoFile(file) {
@@ -41,36 +52,45 @@ export function useMLBackend() {
   // ── Refresh office list from DB (or mock store) ─────────────────────────
   const refreshPlaces = useCallback(async () => {
     try {
-      if (config.useMockData) {
-        // In mock mode we don't have DB offices — places stay empty until
-        // the admin creates offices through OfficeStoreContext
-        setLoading(false);
-        return;
-      }
-
       const dbOffices = await queueService.getOffices();
       refreshOffices().catch(() => {});
       const mapped = dbOffices.map(office => {
-        const primaryCamera = office.rawCameras && office.rawCameras[0];
+        const primaryCamera = office.cctvFeeds?.[0] || office.rawCameras?.[0];
+        const cameraUrl = primaryCamera?.cameraUrl || primaryCamera?.rtsp_url || primaryCamera?.rtspUrl;
         return {
           id: office.id,
           name: office.name,
           category: office.type,
           location: office.address,
-          cctvFeed: primaryCamera ? primaryCamera.cameraUrl : null,
-          monitoringAvailable: !!primaryCamera,
-          currentQueue: null,
-          queueCondition: null,
-          estimatedWait: null,
-          aiConfidence: null,
+          cctvFeed: cameraUrl || null,
+          monitoringAvailable: !!cameraUrl,
+          currentQueue: office.currentQueue,
+          queueCondition: office.crowdLevel,
+          estimatedWait: office.avgWait,
+          aiConfidence: office.mlActive ? 90 : null,
           lastUpdated: null,
-          mlActive: false,
+          mlActive: !!office.mlActive,
           lat: office.lat,
           lng: office.lng,
           raw: office
         };
       });
-      setPlaces(mapped);
+      setPlaces((prev) => {
+        const previousById = new Map(prev.map((place) => [place.id, place]));
+        return mapped.map((nextPlace) => {
+          const previous = previousById.get(nextPlace.id);
+          // Preserve feed URL during transient backend sync gaps so the stream
+          // does not flip to NO_FEED while camera metadata catches up.
+          if (previous?.cctvFeed && !nextPlace.cctvFeed) {
+            return {
+              ...nextPlace,
+              cctvFeed: previous.cctvFeed,
+              monitoringAvailable: true,
+            };
+          }
+          return nextPlace;
+        });
+      });
       setLoading(false);
     } catch (err) {
       console.error('Failed to load database offices in useMLBackend:', err);
@@ -85,87 +105,70 @@ export function useMLBackend() {
 
     try {
       if (urlOrNull) {
+        const officeCameraId = getOfficeCameraId(officeId);
         // ── MOCK MODE: just persist the camera in the local store ──────────
-        if (config.useMockData) {
-          await storeAddCamera(officeId, {
-            name: 'Camera 1',
-            sourceType: urlOrNull.startsWith('rtsp') ? 'rtsp' : 'url',
-            source: urlOrNull,
-            officeType: targetPlace.category || 'government',
-          });
-          setPlaces(prev => prev.map(p =>
-            p.id === officeId ? { ...p, cctvFeed: urlOrNull, monitoringAvailable: true } : p
-          ));
-          // Best-effort: also tell Python ML to start processing
-          fetch(`${ML_API_URL}/camera/start`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              office_id: officeId,
-              camera_id: 'CAM1',
-              office_type: targetPlace.category || 'government',
-              source: urlOrNull,
-            }),
-          }).catch(() => {});
-          return;
+        // ── DB MODE ────────────────────────────────────────────────────────
+        // Update local state immediately so the video renders without waiting for DB
+        setPlaces(prev => prev.map(p =>
+          p.id === officeId ? { ...p, cctvFeed: urlOrNull, monitoringAvailable: true } : p
+        ));
+
+        // Persist camera to DB — non-fatal if backend is offline
+        try {
+          const services = targetPlace.raw?.rawServices ?? [];
+          const serviceId = services[0]?.id ?? null;
+          const cameraPayload = {
+            rtsp_url: urlOrNull,
+            status: 'ONLINE',
+            ...(serviceId ? { service_id: serviceId } : {}),
+          };
+          await queueService.createCamera(officeId, cameraPayload);
+        } catch (dbErr) {
+          console.warn('Camera DB persist failed (backend may be offline) — feed linked locally:', dbErr.message);
         }
 
-        // ── DB MODE ────────────────────────────────────────────────────────
-        // Find serviceId — fall back gracefully if none exists
-        const services = targetPlace.raw?.rawServices ?? [];
-        const serviceId = services[0]?.id ?? null;
-
-        const cameraPayload = {
-          rtsp_url: urlOrNull,
-          status: 'ONLINE',
-          ...(serviceId ? { service_id: serviceId } : {}),
-        };
-
-        await queueService.createCamera(officeId, cameraPayload);
-
         // Tell the Python ML backend to start processing
-        await fetch(`${ML_API_URL}/camera/start`, {
+        fetch(`${ML_API_URL}/camera/stop`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ office_id: officeId }),
+        }).catch(() => {});
+        fetch(`${ML_API_URL}/camera/start`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             office_id: officeId,
-            camera_id: 'CAM1',
-            office_type: targetPlace.category,
+            camera_id: officeCameraId,
+            office_type: getMlOfficeType(targetPlace.category),
             source: urlOrNull,
           }),
         }).catch(err => console.warn('Failed to start ML camera thread:', err));
 
       } else {
         // ── Disconnect feed ────────────────────────────────────────────────
-        if (config.useMockData) {
-          setPlaces(prev => prev.map(p =>
-            p.id === officeId ? { ...p, cctvFeed: null, monitoringAvailable: false } : p
-          ));
-          fetch(`${ML_API_URL}/camera/stop`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ office_id: officeId }),
-          }).catch(() => {});
-          return;
-        }
+        // Update local state immediately regardless of backend status
+        setPlaces(prev => prev.map(p =>
+          p.id === officeId ? { ...p, cctvFeed: null, monitoringAvailable: false, mlActive: false } : p
+        ));
 
         const cameras = targetPlace.raw?.rawCameras ?? [];
         const primaryCamera = cameras[0];
         if (primaryCamera) {
-          await queueService.deleteCamera(officeId, primaryCamera.id);
+          await queueService.deleteCamera(officeId, primaryCamera.id).catch(() => {});
         }
 
-        await fetch(`${ML_API_URL}/camera/stop`, {
+        fetch(`${ML_API_URL}/camera/stop`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ office_id: officeId }),
-        }).catch(err => console.warn('Failed to stop ML camera thread:', err));
+        }).catch(() => {});
+        return;
       }
 
-      await refreshPlaces();
+      await refreshPlaces().catch(() => {});
     } catch (err) {
       console.error('Failed to set CCTV feed:', err);
-      throw err; // re-throw so the UI can show the error
+      throw err;
     }
   };
 
@@ -180,7 +183,7 @@ export function useMLBackend() {
 
           try {
             const res = await fetch(
-              `${ML_API_URL}/queue/snapshot?office_id=${place.id}&office_type=${place.category}`,
+              `${ML_API_URL}/queue/snapshot?office_id=${place.id}&office_type=${getMlOfficeType(place.category)}`,
               { signal: AbortSignal.timeout(3000) }
             );
             if (!res.ok) throw new Error('API failed');
@@ -188,13 +191,14 @@ export function useMLBackend() {
 
             // Self-healing: if camera is online but ML thread dropped, restart it
             if (place.monitoringAvailable && !data.ml_active && place.cctvFeed) {
+              const officeCameraId = getOfficeCameraId(place.id);
               fetch(`${ML_API_URL}/camera/start`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   office_id: place.id,
-                  camera_id: 'CAM1',
-                  office_type: place.category,
+                  camera_id: officeCameraId,
+                  office_type: getMlOfficeType(place.category),
                   source: place.cctvFeed,
                 }),
               }).catch(() => {});

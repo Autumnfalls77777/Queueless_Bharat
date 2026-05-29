@@ -2,6 +2,7 @@ from pydantic_settings import BaseSettings
 from pydantic import model_validator, Field
 from typing import Optional
 import os
+import urllib.parse
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Queue-less BHARAT"
@@ -14,7 +15,7 @@ class Settings(BaseSettings):
     POSTGRES_SERVER: str = "localhost"
     POSTGRES_PORT: str = "5432"
     POSTGRES_DB: str = "queless_bharat"
-    DATABASE_URL: str = f"postgresql+asyncpg://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_SERVER}:{POSTGRES_PORT}/{POSTGRES_DB}"
+    DATABASE_URL: str = ""
     
     # JWT
     SECRET_KEY: str = "a_very_secret_key_for_hackathon"
@@ -32,16 +33,15 @@ class Settings(BaseSettings):
 
     @model_validator(mode='after')
     def assemble_urls(self) -> 'Settings':
-        # 1. Handle DATABASE_URL normalization
-        if self.DATABASE_URL:
-            # Add +asyncpg prefix if missing
-            if self.DATABASE_URL.startswith("postgresql://"):
-                self.DATABASE_URL = self.DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://", 1)
-            
-            # Strip query parameters (like ?schema=public) which asyncpg may fail on
-            if "?" in self.DATABASE_URL:
-                self.DATABASE_URL = self.DATABASE_URL.split("?")[0]
-        
+        # 1. Always rebuild DATABASE_URL from POSTGRES_* parts so that
+        #    special characters in the password are properly percent-encoded.
+        #    This avoids issues with '@' or other chars breaking URL parsing.
+        password = urllib.parse.quote(self.POSTGRES_PASSWORD, safe="")
+        self.DATABASE_URL = (
+            f"postgresql+asyncpg://{self.POSTGRES_USER}:{password}"
+            f"@{self.POSTGRES_SERVER}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
+        )
+
         # 2. Prefer REDIS_HOST/PORT if they seem non-default
         if self.REDIS_HOST and self.REDIS_PORT and "localhost" in self.REDIS_URL:
              self.REDIS_URL = f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/0"

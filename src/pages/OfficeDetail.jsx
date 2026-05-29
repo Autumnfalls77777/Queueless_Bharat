@@ -15,6 +15,7 @@ import CrowdBadge from '@/components/ui/CrowdBadge';
 import { SkeletonCard, SkeletonLine } from '@/components/ui/SkeletonCard';
 import { mlService, queueService } from '@/services/queueService';
 import { useQueueWebSocket } from '@/hooks/useQueueWebSocket';
+import { matchesOfficeRouteParam } from '@/utils/routes';
 
 // ── OTP Modal ──────────────────────────────────────────────────────────────
 function OTPModal({ onClose, onConfirm, service, office }) {
@@ -220,10 +221,11 @@ export default function OfficeDetail() {
   const [predictions, setPredictions]  = useState(null);
 
   const { allOffices } = useOfficeStore();
-  const office = allOffices.find(o => o.id === id);
+  const office = allOffices.find(o => matchesOfficeRouteParam(o, id));
+  const officeId = office?.id || id;
 
   const officeType = office?.type?.toLowerCase().replace(/ /g, '_') ?? 'government';
-  const { queueData, socketStatus, isDegraded } = useQueueWebSocket(id, officeType);
+  const { queueData, socketStatus, isDegraded } = useQueueWebSocket(officeId, officeType);
 
   // Sync snapshot with WebSocket/polling data
   useEffect(() => {
@@ -244,12 +246,12 @@ export default function OfficeDetail() {
     if (!office) return;
     try {
       const officeType = office.type?.toLowerCase().replace(/ /g, '_') ?? 'government';
-      const data = await mlService.predictCrowd(id, officeType);
+      const data = await mlService.predictCrowd(officeId, officeType);
       setPredictions(data);
     } catch {
       // Predictions unavailable — keep null to fall back to mock chart data
     }
-  }, [id, office]);
+  }, [officeId, office]);
 
   useEffect(() => {
     if (!loading) {
@@ -268,7 +270,7 @@ export default function OfficeDetail() {
       }))
     : office?.predictionHours?.map((h, i) => ({ time: h, crowd: office.prediction[i] })) ?? [];
 
-  const crowdConfig = office ? CROWD_COLORS[office.crowdLevel] : CROWD_COLORS.low;
+  const crowdConfig = office ? (CROWD_COLORS[office.crowdLevel] || CROWD_COLORS.low) : CROWD_COLORS.low;
 
   if (!loading && !office) {
     return (
@@ -308,7 +310,13 @@ export default function OfficeDetail() {
                     <MapPin size={10} /> {office.address}
                   </p>
                 </div>
-                <CrowdBadge level={office.crowdLevel} pulse />
+                {office.crowdLevel ? (
+                  <CrowdBadge level={office.crowdLevel} pulse />
+                ) : office.monitoringAvailable || office.mlActive ? (
+                  <span className="text-[10px] font-bold text-emerald-900 bg-emerald-100 px-2.5 py-1 rounded-full uppercase tracking-wider">Processing</span>
+                ) : (
+                  <span className="text-[10px] font-bold text-white/70 bg-white/10 px-2.5 py-1 rounded-full uppercase tracking-wider">Offline</span>
+                )}
               </div>
               <div className="flex items-center gap-3 mt-3">
                 <span className="font-inter text-white/80 text-xs flex items-center gap-1">
@@ -355,7 +363,7 @@ export default function OfficeDetail() {
                   icon: <Users size={14} className="text-[#0B1F3A]" />,
                 },
                 {
-                  val: `${snapshot?.estimated_wait_minutes ?? office.avgWait}m`,
+                  val: `${snapshot?.estimated_wait_minutes ?? office.avgWait ?? 0}m`,
                   label: 'Wait Time',
                   icon: <Clock size={14} className="text-saffron" />,
                 },
@@ -483,7 +491,7 @@ export default function OfficeDetail() {
                 <div className="flex-1">
                   <p className="font-poppins font-semibold text-sm text-foreground">{office.services[activeService]}</p>
                   <p className="font-inter text-xs text-muted-foreground mt-0.5">
-                    ~{office.avgWait + activeService * 3} min wait · {office.currentQueue - activeService * 2} in queue
+                    ~{(office.avgWait ?? 0) + activeService * 3} min wait · {Math.max(0, (office.currentQueue ?? 0) - activeService * 2)} in queue
                   </p>
                 </div>
                 <ChevronRight size={16} className="text-muted-foreground" />

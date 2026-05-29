@@ -60,7 +60,7 @@ class Camera(Base):
     office_id = Column(UUID(as_uuid=True), nullable=False)
     service_id = Column(UUID(as_uuid=True), nullable=False)
     rtsp_url = Column(String, nullable=False)
-    status = Column(Enum(CameraStatusEnum), default=CameraStatusEnum.ONLINE)
+    status = Column(Enum(CameraStatusEnum, name="camera_status_enum"), default=CameraStatusEnum.ONLINE)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

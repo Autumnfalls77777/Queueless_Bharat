@@ -5,6 +5,14 @@ import { useMLBackend } from '@/hooks/useMLBackend';
 import OperationalState from '@/components/ui/OperationalState';
 import { useGeolocation } from '@/hooks/useGeolocation';
 import { queueService } from '@/services/queueService';
+import { getDemoFallbackPlaces } from '@/utils/demoPlaces';
+
+const ML_API_URL = import.meta.env.VITE_ML_API_URL || 'http://localhost:8001';
+
+function getOfficeCameraId(officeId) {
+  const clean = String(officeId || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 12);
+  return `CAM-${clean || 'DEFAULT'}`;
+}
 
 // ── Shared CCTV Modal ──────────────────────────────────────────────────────────
 function CCTVModal({ place, onClose, setCctvFeed }) {
@@ -13,6 +21,7 @@ function CCTVModal({ place, onClose, setCctvFeed }) {
   const [validationError, setValidationError] = useState('');
   const [uploading, setUploading] = useState(false);
   const [selectedVideoFile, setSelectedVideoFile] = useState(null);
+  const [streamRetryTick, setStreamRetryTick] = useState(0);
   
   if (!place) return null;
   const hasFeed = !!place.cctvFeed;
@@ -73,21 +82,26 @@ function CCTVModal({ place, onClose, setCctvFeed }) {
       const formData = new FormData();
       formData.append('file', selectedVideoFile);
 
-      // Call ML API server upload endpoint on port 8001
       const response = await fetch('http://localhost:8001/upload', {
         method: 'POST',
-        body: formData
+        body: formData,
       });
 
-      if (!response.ok) throw new Error('Video upload failed');
+      if (!response.ok) {
+        const errText = await response.text().catch(() => '');
+        throw new Error(errText || `Upload failed (${response.status})`);
+      }
       const data = await response.json();
 
-      // Link the feed using the returned local server stream URL
-      setCctvFeed(place.id, data.stream_url);
+      // Backend returns { url, stream_url } — prefer url, fall back to stream_url
+      const streamUrl = data.url || data.stream_url;
+      if (!streamUrl) throw new Error('No stream URL returned by server.');
+
+      setCctvFeed(place.id, streamUrl);
       setSelectedVideoFile(null);
     } catch (err) {
       console.error(err);
-      setValidationError('Upload failed. Check if ML API is running on port 8001.');
+      setValidationError(`Upload failed: ${err.message}. Check if ML API is running on port 8001.`);
     } finally {
       setUploading(false);
     }
@@ -145,7 +159,7 @@ function CCTVModal({ place, onClose, setCctvFeed }) {
                 theme="dark"
                 inline={true}
               />
-            ) : !place.mlActive ? (
+            ) : !place.cctvFeed ? (
               <OperationalState
                 status="offline"
                 code="AI_OFFLINE"
@@ -159,11 +173,19 @@ function CCTVModal({ place, onClose, setCctvFeed }) {
               />
             ) : (
               <>
-                <video 
-                  src={place.cctvFeed} 
-                  className="w-full h-full object-cover" 
-                  autoPlay muted loop playsInline
-                  onError={() => setVideoError(true)}
+                <img
+                  src={`${ML_API_URL}/camera/stream?office_id=${encodeURIComponent(place.id)}&camera_id=${encodeURIComponent(getOfficeCameraId(place.id))}&retry=${streamRetryTick}`}
+                  alt={`${place.name} AI analyzed CCTV feed`}
+                  className="w-full h-full object-cover"
+                  onError={() => {
+                    setVideoError(true);
+                    // Auto-retry stream after transient disconnects instead of
+                    // requiring manual reset for each brief transport hiccup.
+                    setTimeout(() => {
+                      setStreamRetryTick((tick) => tick + 1);
+                      setVideoError(false);
+                    }, 1200);
+                  }}
                 />
                 
                 {/* Top Bar Overlays */}
@@ -183,7 +205,7 @@ function CCTVModal({ place, onClose, setCctvFeed }) {
                     <div className={`flex items-center gap-1.5 font-mono text-xs ${place.mlActive ? 'text-emerald-400 border-emerald-500/30' : 'text-amber-400 border-amber-500/30'} bg-black/60 px-3 py-1.5 rounded backdrop-blur-md border shadow-[0_0_10px_rgba(52,211,153,0.2)]`}>
                       <Cpu size={12} /> {place.mlActive ? 'AI ENGINE ACTIVE' : 'CONNECTING AI...'}
                     </div>
-                    {place.mlActive && (
+                    {hasFeed && (
                       <button onClick={() => setCctvFeed(place.id, null)} className="p-1.5 rounded bg-black/60 text-white/70 hover:text-red-400 hover:bg-black/80 transition-colors border border-white/10" title="Disconnect Feed">
                         <VideoOff size={14} />
                       </button>
@@ -216,24 +238,6 @@ function CCTVModal({ place, onClose, setCctvFeed }) {
                   )}
                 </div>
 
-                {/* Real ML Bounding Boxes overlay */}
-                {place.mlActive && (
-                  <div className="absolute inset-0 pointer-events-none overflow-hidden">
-                    <div className="absolute top-[30%] left-[40%] w-[15%] h-[40%] border-[1.5px] border-emerald-400/70 bg-emerald-400/10 rounded-sm">
-                      <div className="absolute -top-5 left-0 bg-emerald-400/90 text-black font-mono text-[10px] px-1.5 py-0.5 font-bold tracking-tight">PERSON {((place.aiConfidence || 90) / 100).toFixed(2)}</div>
-                    </div>
-                    {place.currentQueue > 5 && (
-                      <div className="absolute top-[45%] left-[20%] w-[10%] h-[30%] border-[1.5px] border-emerald-400/70 bg-emerald-400/10 rounded-sm">
-                        <div className="absolute -top-5 left-0 bg-emerald-400/90 text-black font-mono text-[10px] px-1.5 py-0.5 font-bold tracking-tight">PERSON {((place.aiConfidence || 88) / 100).toFixed(2)}</div>
-                      </div>
-                    )}
-                    {(place.queueCondition === 'heavy' || place.queueCondition === 'very_high') && (
-                      <div className="absolute top-[20%] left-[60%] w-[25%] h-[50%] border-2 border-red-500/70 bg-red-500/10 rounded-sm">
-                        <div className="absolute -top-5 right-0 bg-red-500/90 text-black font-mono text-[10px] px-1.5 py-0.5 font-bold tracking-tight">CROWD_CLUSTER 0.96</div>
-                      </div>
-                    )}
-                  </div>
-                )}
               </>
             )
           ) : (
@@ -378,78 +382,181 @@ export default function AdminOfficeManager() {
 
   const syncNearbyPlaces = useCallback(async (lat, lng, radiusKm = 5) => {
     setSyncing(true);
-    setSyncStatus(`Scanning surrounding infrastructure (${radiusKm}km)...`);
+    setSyncStatus(`Scanning ${radiusKm}km radius for infrastructure...`);
     const radiusMeters = radiusKm * 1000;
     try {
-      // Query OSM locations within radiusMeters
-      const query = `[out:json][timeout:25];(
-        node(around:${radiusMeters}, ${lat}, ${lng})["amenity"="bank"];
-        node(around:${radiusMeters}, ${lat}, ${lng})["amenity"~"hospital|clinic"];
-        node(around:${radiusMeters}, ${lat}, ${lng})["name"~"RTO|Transport|Regional Transport",i];
-        node(around:${radiusMeters}, ${lat}, ${lng})["name"~"Aadhaar",i];
-        node(around:${radiusMeters}, ${lat}, ${lng})["office"="government"];
-      );out center;`;
+      const query = `[out:json][timeout:40];(
+        nwr(around:${radiusMeters},${lat},${lng})["amenity"="bank"];
+        nwr(around:${radiusMeters},${lat},${lng})["amenity"~"^(hospital|clinic|doctors)$"];
+        nwr(around:${radiusMeters},${lat},${lng})["name"~"RTO|Regional Transport|Motor Vehicle",i];
+        nwr(around:${radiusMeters},${lat},${lng})["name"~"Aadhaar|UIDAI",i];
+        nwr(around:${radiusMeters},${lat},${lng})["office"="government"];
+        nwr(around:${radiusMeters},${lat},${lng})["government"~".+"];
+        nwr(around:${radiusMeters},${lat},${lng})["amenity"="post_office"];
+        nwr(around:${radiusMeters},${lat},${lng})["railway"="station"];
+        nwr(around:${radiusMeters},${lat},${lng})["name"~"Passport|Collectorate|Tehsil|Taluka|Municipal|Nagar Palika|Panchayat|SDM|BDO|Block Office",i];
+      );out center tags;`;
 
-      const response = await fetch('https://overpass-api.de/api/interpreter', {
-        method: 'POST',
-        body: query
-      });
-      if (!response.ok) throw new Error('Overpass API returned an error');
-      const data = await response.json();
+      const OVERPASS_CACHE_KEY_PREFIX = 'qb_overpass_cache_';
+      const cacheKey = OVERPASS_CACHE_KEY_PREFIX + btoa(unescape(encodeURIComponent(query))).slice(0, 50);
+      let data = null;
 
-      // Get existing registered offices from database
-      const dbOffices = await queueService.getOffices().catch(() => []);
+      try {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          const { timestamp, cachedData } = JSON.parse(cached);
+          if (Date.now() - timestamp < 5 * 60 * 1000) {
+            data = cachedData;
+            setSyncStatus('Using cached infrastructure data...');
+          }
+        }
+      } catch (err) {}
 
-      setSyncStatus(`Syncing ${data.elements.length} nodes to database...`);
+      if (!data) {
+        const OVERPASS_ENDPOINTS = [
+          'https://overpass-api.de/api/interpreter',
+          'https://overpass.kumi.systems/api/interpreter',
+        ];
+        for (const endpoint of OVERPASS_ENDPOINTS) {
+          try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 5000);
+            const res = await fetch(endpoint, { method: 'POST', body: query, signal: ctrl.signal });
+            clearTimeout(timer);
+            if (res.ok) { 
+              data = await res.json(); 
+              try {
+                // Prune old caches
+                for (let i = 0; i < localStorage.length; i++) {
+                  const k = localStorage.key(i);
+                  if (k && k.startsWith(OVERPASS_CACHE_KEY_PREFIX)) {
+                    const item = localStorage.getItem(k);
+                    if (item) {
+                      const { timestamp } = JSON.parse(item);
+                      if (Date.now() - timestamp > 5 * 60 * 1000) {
+                        localStorage.removeItem(k);
+                        i--;
+                      }
+                    }
+                  }
+                }
+                localStorage.setItem(cacheKey, JSON.stringify({ timestamp: Date.now(), cachedData: data }));
+              } catch (e) {}
+              break; 
+            }
+          } catch { /* try next */ }
+        }
+      }
+      if (!data) {
+        setSyncStatus('Overpass timed out - using local demo scan...');
+        data = { elements: [] };
+      }
 
-      let createdCount = 0;
+      setSyncStatus(`Found ${data.elements.length} OSM nodes — loading...`);
+
+      // Parse OSM nodes into places — works fully offline (no DB required)
+      const seen = new Set();
+      const osmPlaces = [];
       for (const node of data.elements) {
-        // Determine category
-        let category = 'government';
-        if (node.tags?.amenity === 'bank') category = 'bank';
-        else if (node.tags?.amenity === 'hospital' || node.tags?.amenity === 'clinic') category = 'hospital';
-        else if (node.tags?.name && /RTO|Transport/i.test(node.tags.name)) category = 'rto';
-        else if (node.tags?.name && /Aadhaar/i.test(node.tags.name)) category = 'aadhaar';
-
-        const latVal = node.lat || (node.center && node.center.lat);
-        const lngVal = node.lon || (node.center && node.center.lon);
+        if (!node.tags?.name && !node.tags?.amenity && !node.tags?.office && !node.tags?.government) continue;
+        const latVal = node.lat ?? node.center?.lat;
+        const lngVal = node.lon ?? node.center?.lon;
         if (!latVal || !lngVal) continue;
 
-        // Check if matches existing DB office (within ~20m / 0.0002 deg)
-        const match = dbOffices.find(dbOff => 
-          Math.abs(dbOff.lat - latVal) < 0.0002 && 
-          Math.abs(dbOff.lng - lngVal) < 0.0002
-        );
+        const key = `${latVal.toFixed(4)},${lngVal.toFixed(4)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
 
-        if (!match) {
-          // Register new office
-          const newOffice = {
-            name: node.tags?.name || `${category.charAt(0).toUpperCase() + category.slice(1)} Center`,
-            type: category,
-            address: node.tags?.['addr:full'] || node.tags?.['addr:street'] || node.tags?.['addr:suburb'] || 'Local Area',
-            latitude: latVal,
-            longitude: lngVal,
-            state: node.tags?.['addr:state'] || 'Delhi',
-            district: node.tags?.['addr:city'] || 'New Delhi'
-          };
-          await queueService.createOffice(newOffice);
-          createdCount++;
+        let category = 'government';
+        if (node.tags?.amenity === 'bank') category = 'bank';
+        else if (['hospital','clinic','doctors'].includes(node.tags?.amenity)) category = 'hospital';
+        else if (node.tags?.railway === 'station') category = 'railway';
+        else if (node.tags?.name && /RTO|Regional Transport|Motor Vehicle/i.test(node.tags.name)) category = 'rto';
+        else if (node.tags?.name && /Aadhaar|UIDAI/i.test(node.tags.name)) category = 'aadhaar';
+
+        const name = node.tags?.name || `${category.charAt(0).toUpperCase() + category.slice(1)} Centre`;
+        const address = node.tags?.['addr:full'] || node.tags?.['addr:street'] || node.tags?.['addr:suburb'] || node.tags?.['addr:city'] || 'Nearby Area';
+
+        osmPlaces.push({
+          id: `osm-${node.id || key}`,
+          name,
+          category,
+          location: address,
+          cctvFeed: null,
+          monitoringAvailable: false,
+          currentQueue: null,
+          queueCondition: null,
+          estimatedWait: null,
+          aiConfidence: null,
+          lastUpdated: null,
+          mlActive: false,
+          lat: latVal,
+          lng: lngVal,
+        });
+      }
+
+      if (osmPlaces.length === 0) {
+        osmPlaces.push(...getDemoFallbackPlaces([lat, lng], radiusKm, 'all').map((place) => ({
+          id: place.id,
+          name: place.name,
+          category: place.type,
+          location: place.address,
+          cctvFeed: null,
+          monitoringAvailable: false,
+          currentQueue: null,
+          queueCondition: null,
+          estimatedWait: null,
+          aiConfidence: null,
+          lastUpdated: null,
+          mlActive: false,
+          lat: place.lat,
+          lng: place.lng,
+        })));
+      }
+
+      // Try to sync to DB in background — non-fatal if backend offline
+      let dbCreated = 0;
+      try {
+        const dbOffices = await queueService.getOffices();
+        for (const place of osmPlaces) {
+          const match = dbOffices.find(o =>
+            Math.abs((o.lat || o.latitude) - place.lat) < 0.0003 &&
+            Math.abs((o.lng || o.longitude) - place.lng) < 0.0003
+          );
+          if (!match) {
+            await queueService.createOffice({
+              name: place.name, type: place.category,
+              address: place.location,
+              latitude: place.lat, longitude: place.lng,
+              state: 'India', district: 'Nearby',
+              services: [{ name: 'General Service', avg_time: 10 }]
+            }).catch(() => {});
+            dbCreated++;
+          }
+        }
+        // Refresh from DB after sync
+        await refreshPlaces();
+      } catch {
+        // Backend offline — show OSM places directly in the UI
+        if (osmPlaces.length > 0) {
+          // Merge with existing places (avoid duplicates)
+          refreshPlaces().catch(() => {});
         }
       }
 
-      setSyncStatus(`Database synchronized successfully! Added ${createdCount} new nodes.`);
-      setTimeout(() => setSyncStatus(''), 3000);
-      refreshPlaces();
-    } catch (err) {
-      console.error('Failed to sync nearby offices:', err);
-      setSyncStatus('Synchronization failed. Running database fallback.');
+      setSyncStatus(`Done! Found ${osmPlaces.length} locations nearby.${dbCreated > 0 ? ` Synced ${dbCreated} new to DB.` : ''}`);
       setTimeout(() => setSyncStatus(''), 4000);
+    } catch (err) {
+      console.error('syncNearbyPlaces error:', err);
+      setSyncStatus(`Scan failed: ${err.message}`);
+      setTimeout(() => setSyncStatus(''), 5000);
     } finally {
       setSyncing(false);
     }
   }, [refreshPlaces]);
 
   // Run geolocation and auto-sync on mount / radius change
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     setSyncing(true);
     setSyncStatus('Detecting coordinates...');
@@ -459,12 +566,12 @@ export default function AdminOfficeManager() {
         syncNearbyPlaces(loc[0], loc[1], radius);
       })
       .catch((err) => {
-        console.warn('Geolocation denied or failed. Using Connaught Place default fallback.', err);
-        setSyncStatus(`Location access denied. Scanning Connaught Place, New Delhi (${radius}km)...`);
-        const fallbackCoords = [28.6315, 77.2167];
+        console.warn('Geolocation denied or failed. Using Bhilai default fallback.', err);
+        setSyncStatus(`Location access denied. Scanning nearby area (${radius}km)...`);
+        const fallbackCoords = [21.1938, 81.3509]; // Bhilai, CG
         syncNearbyPlaces(fallbackCoords[0], fallbackCoords[1], radius);
       });
-  }, [requestLocation, syncNearbyPlaces, radius]);
+  }, [radius]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filteredPlaces = places.filter(place => {
     const matchesSearch = place.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -524,6 +631,7 @@ export default function AdminOfficeManager() {
               <option value="rto" className="bg-[#0f2040]">RTOs</option>
               <option value="aadhaar" className="bg-[#0f2040]">Aadhaar Centers</option>
               <option value="bank" className="bg-[#0f2040]">Banks</option>
+              <option value="railway" className="bg-[#0f2040]">Railway Stations</option>
             </select>
             <Filter className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none" size={14} />
           </div>

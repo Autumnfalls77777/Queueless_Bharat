@@ -17,9 +17,10 @@ export const getCrowdColor = (level) => {
 };
 
 export const createGlowingIcon = (office) => {
-  const isOffline = office.crowdLevel == null;
-  const color = getCrowdColor(office.crowdLevel);
-  const icon = TYPE_ICONS[office.type] || '🏛️';
+  const hasMonitoring = office.monitoringAvailable || office.mlActive || (office.cctvFeeds?.length ?? 0) > 0 || (office.rawCameras?.length ?? 0) > 0;
+  const isOffline = office.crowdLevel == null && !hasMonitoring;
+  const color = getCrowdColor(isOffline ? null : office.crowdLevel || 'low');
+  const icon = TYPE_ICONS[office.type || office.category] || '🏛️';
   return L.divIcon({
     className: 'custom-neon-marker',
     html: `
@@ -36,7 +37,7 @@ export const createGlowingIcon = (office) => {
         <!-- Wait Label Bubble -->
         <div class="mt-1 px-1.5 py-0.5 rounded-full text-white font-poppins font-bold text-[9px] shadow-md" 
              style="background-color: ${color}; white-space: nowrap; border: 1px solid rgba(255,255,255,0.25);">
-          ${isOffline ? 'OFFLINE' : `${office.avgWait}m`}
+          ${isOffline ? 'OFFLINE' : `${office.avgWait ?? 0}m`}
         </div>
       </div>
     `,

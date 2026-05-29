@@ -1,4 +1,5 @@
-from fastapi import APIRouter, HTTPException, Query, Body
+from fastapi import APIRouter, HTTPException, Query, Body, Response
+from fastapi.responses import StreamingResponse
 import os
 import json
 import glob
@@ -34,19 +35,21 @@ predictor = CrowdSurgePredictor()
 
 class CameraThreadManager:
     def __init__(self):
-        self.active_threads = {} # office_id -> { "thread": thread, "stop_event": Event, "source": str }
+        self.active_threads = {} # (office_id, camera_id) -> { "thread": thread, "stop_event": Event, "source": str }
+        self.latest_frames = {} # (office_id, camera_id) -> encoded JPEG bytes
         self.lock = threading.Lock()
 
     def start_camera(self, office_id: str, camera_id: str, office_type: str, source: str):
+        key = (office_id, camera_id)
         with self.lock:
             # If already running, check if source is the same
-            if office_id in self.active_threads:
-                existing = self.active_threads[office_id]
+            if key in self.active_threads:
+                existing = self.active_threads[key]
                 if existing["source"] == source and existing["thread"].is_alive():
-                    logger.info(f"YOLO thread for office {office_id} is already running with same source.")
+                    logger.info(f"YOLO thread for office {office_id}/{camera_id} is already running with same source.")
                     return
                 # If source changed, stop it first
-                self._stop_camera_unlocked(office_id)
+                self._stop_camera_unlocked(office_id, camera_id)
 
             stop_event = threading.Event()
             thread = threading.Thread(
@@ -54,32 +57,48 @@ class CameraThreadManager:
                 args=(office_id, camera_id, office_type, source, stop_event),
                 daemon=True
             )
-            self.active_threads[office_id] = {
+            self.active_threads[key] = {
                 "thread": thread,
                 "stop_event": stop_event,
                 "source": source
             }
             thread.start()
-            logger.info(f"Started background YOLO thread for office {office_id} using source {source}")
+            logger.info(f"Started background YOLO thread for office {office_id}/{camera_id} using source {source}")
 
-    def stop_camera(self, office_id: str):
+    def stop_camera(self, office_id: str, camera_id: Optional[str] = None):
         with self.lock:
-            self._stop_camera_unlocked(office_id)
+            keys = [key for key in self.active_threads if key[0] == office_id and (camera_id is None or key[1] == camera_id)]
+            for key in keys:
+                self._stop_camera_unlocked(key[0], key[1])
 
-    def _stop_camera_unlocked(self, office_id: str):
-        if office_id in self.active_threads:
-            existing = self.active_threads[office_id]
+    def _stop_camera_unlocked(self, office_id: str, camera_id: str):
+        key = (office_id, camera_id)
+        if key in self.active_threads:
+            existing = self.active_threads[key]
             existing["stop_event"].set()
             # Try to join briefly
             existing["thread"].join(timeout=1.0)
-            del self.active_threads[office_id]
-            logger.info(f"Stopped background YOLO thread for office {office_id}")
+            del self.active_threads[key]
+            logger.info(f"Stopped background YOLO thread for office {office_id}/{camera_id}")
 
-    def is_running(self, office_id: str) -> bool:
+    def is_running(self, office_id: str, camera_id: Optional[str] = None) -> bool:
         with self.lock:
-            if office_id in self.active_threads:
-                return self.active_threads[office_id]["thread"].is_alive()
+            for (active_office_id, active_camera_id), state in self.active_threads.items():
+                if active_office_id == office_id and (camera_id is None or active_camera_id == camera_id):
+                    if state["thread"].is_alive():
+                        return True
             return False
+
+    def set_latest_frame(self, office_id: str, camera_id: str, frame):
+        ok, buffer = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 82])
+        if not ok:
+            return
+        with self.lock:
+            self.latest_frames[(office_id, camera_id)] = buffer.tobytes()
+
+    def get_latest_frame(self, office_id: str, camera_id: str) -> Optional[bytes]:
+        with self.lock:
+            return self.latest_frames.get((office_id, camera_id))
 
     def _run_detection(self, office_id: str, camera_id: str, office_type: str, source: str, stop_event: threading.Event):
         logger.info(f"Background thread starting for office {office_id}")
@@ -108,15 +127,12 @@ class CameraThreadManager:
                     count_result = counter.process_frame(frame)
                     smoothed_count = count_result.get("smoothed_count", 0)
 
-                    # Show in OpenCV window if GUI is available
+                    # Store the annotated frame for the browser-hosted CCTV monitor.
                     try:
                         annotated = counter.get_annotated_frame(frame, count_result)
-                        win_name = f"Queue-less BHARAT AI Feed - Office {office_id[:8]}"
-                        cv2.imshow(win_name, annotated)
-                        cv2.waitKey(1)
+                        self.set_latest_frame(office_id, camera_id, annotated)
                     except Exception as e:
-                        # Fail silently or log once if GUI not supported
-                        pass
+                        logger.warning(f"Could not encode annotated frame for {office_id}/{camera_id}: {e}")
 
                     # Periodic snapshot saving (every 5 seconds for responsive updates)
                     current_time = time.time()
@@ -175,31 +191,35 @@ class CameraThreadManager:
         except Exception as e:
             logger.error(f"Exception in detection thread for office {office_id}: {e}")
         finally:
-            try:
-                cv2.destroyWindow(f"Queue-less BHARAT AI Feed - Office {office_id[:8]}")
-            except Exception:
-                pass
             logger.info(f"Background thread finished for office {office_id}")
 
 camera_manager = CameraThreadManager()
 
 
+_aggregated_count_cache = {} # office_id -> (timestamp, total_people, active_cams)
+
 def get_aggregated_current_count(office_id: str) -> tuple[int, int]:
-    """Returns (total_people_count, active_camera_count) for an office."""
+    """Returns (total_people_count, active_camera_count) for an office, using a 3-second cache to prevent redundant disk I/O."""
+    current_time = time.time()
+    if office_id in _aggregated_count_cache:
+        t, total, active = _aggregated_count_cache[office_id]
+        if current_time - t < 3.0:
+            return total, active
+
     pattern = os.path.join(config.SNAPSHOTS_DIR, f"snapshot_{office_id}_*.json")
     files = glob.glob(pattern)
     if not files:
+        _aggregated_count_cache[office_id] = (current_time, 0, 0)
         return 0, 0
         
     latest_per_cam = {}
-    current_time = time.time()
     
     for file in files:
-        mtime = os.path.getmtime(file)
-        if current_time - mtime > 300: # ignore older than 5 mins
-            continue
-            
         try:
+            mtime = os.path.getmtime(file)
+            if current_time - mtime > 300: # ignore older than 5 mins
+                continue
+            
             with open(file, "r") as f:
                 data = json.load(f)
                 cam_id = data.get("camera_id", "default")
@@ -212,7 +232,9 @@ def get_aggregated_current_count(office_id: str) -> tuple[int, int]:
             continue
             
     total = sum(cam['count'] for cam in latest_per_cam.values())
-    return total, len(latest_per_cam)
+    active = len(latest_per_cam)
+    _aggregated_count_cache[office_id] = (current_time, total, active)
+    return total, active
 
 
 @router.get("/health", response_model=HealthResponse)
@@ -351,21 +373,32 @@ class CameraStartRequest(BaseModel):
 
 class CameraStopRequest(BaseModel):
     office_id: str
+    camera_id: Optional[str] = None
 
+
+UPLOAD_DIR = os.path.join("data", "uploads")
+ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".webm", ".mov", ".mkv", ".avi", ".ogg"}
 
 @router.post("/upload")
 async def upload_footage(file: UploadFile = File(...)):
     try:
-        os.makedirs("data/uploaded_footage", exist_ok=True)
-        # Sanitize filename (replace spaces, etc.)
-        clean_filename = file.filename.replace(" ", "_")
-        file_path = os.path.join("data/uploaded_footage", clean_filename)
-        with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
-        
-        # Generate the stream URL that the frontend can load
-        stream_url = f"http://localhost:8001/static/uploaded_footage/{clean_filename}"
-        return {"status": "success", "file_path": file_path, "stream_url": stream_url}
+        ext = os.path.splitext(file.filename or "")[-1].lower()
+        if ext not in ALLOWED_VIDEO_EXTENSIONS:
+            raise HTTPException(status_code=400, detail=f"Unsupported file type: {ext}. Allowed: mp4, webm, mov, mkv, avi, ogg")
+
+        os.makedirs(UPLOAD_DIR, exist_ok=True)
+        import uuid as _uuid
+        safe_name = f"{_uuid.uuid4().hex}{ext}"
+        dest_path = os.path.join(UPLOAD_DIR, safe_name)
+
+        with open(dest_path, "wb") as out:
+            shutil.copyfileobj(file.file, out)
+
+        served_url = f"http://localhost:8001/static/uploads/{safe_name}"
+        logger.info(f"Uploaded footage: {dest_path} -> {served_url}")
+        return {"status": "success", "filename": safe_name, "url": served_url, "stream_url": served_url}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Failed to upload file: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to upload file: {str(e)}")
@@ -384,35 +417,33 @@ def start_camera_detection(payload: CameraStartRequest):
 
 @router.post("/camera/stop")
 def stop_camera_detection(payload: CameraStopRequest):
-    camera_manager.stop_camera(office_id=payload.office_id)
+    camera_manager.stop_camera(office_id=payload.office_id, camera_id=payload.camera_id)
     return {"status": "stopped", "office_id": payload.office_id}
 
-# ── Add this to py_ml/api/routes.py (or server.py) ──────────────────────────
-# Allows the React admin dashboard to POST a video file and get back a served URL.
 
-from fastapi import APIRouter, UploadFile, File, HTTPException
-from fastapi.responses import JSONResponse
-import os, shutil, uuid
+def _placeholder_frame(office_id: str, camera_id: str) -> bytes:
+    frame = 255 * (cv2.UMat(360, 640, cv2.CV_8UC3).get())
+    frame[:] = (7, 16, 32)
+    status = "AI feed starting..." if camera_manager.is_running(office_id, camera_id) else "AI feed offline"
+    cv2.putText(frame, status, (36, 170), cv2.FONT_HERSHEY_SIMPLEX, 0.85, (255, 255, 255), 2, cv2.LINE_AA)
+    cv2.putText(frame, f"{office_id[:10]} / {camera_id}", (36, 215), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (180, 190, 210), 1, cv2.LINE_AA)
+    ok, buffer = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
+    return buffer.tobytes() if ok else b""
 
-router = APIRouter()          # merge with your existing router
 
-UPLOAD_DIR = os.path.join("data", "uploads")
-os.makedirs(UPLOAD_DIR, exist_ok=True)
+@router.get("/camera/frame")
+def camera_frame(office_id: str, camera_id: str = Query("CAM1")):
+    frame = camera_manager.get_latest_frame(office_id, camera_id) or _placeholder_frame(office_id, camera_id)
+    return Response(content=frame, media_type="image/jpeg")
 
-ALLOWED_EXTENSIONS = {".mp4", ".webm", ".mov", ".mkv", ".avi"}
 
-@router.post("/upload")
-async def upload_video(file: UploadFile = File(...)):
-    ext = os.path.splitext(file.filename or "")[-1].lower()
-    if ext not in ALLOWED_EXTENSIONS:
-        raise HTTPException(status_code=400, detail=f"Unsupported file type: {ext}")
+@router.get("/camera/stream")
+def camera_stream(office_id: str, camera_id: str = Query("CAM1")):
+    def generate():
+        boundary = b"--frame\r\nContent-Type: image/jpeg\r\nCache-Control: no-cache\r\n\r\n"
+        while True:
+            frame = camera_manager.get_latest_frame(office_id, camera_id) or _placeholder_frame(office_id, camera_id)
+            yield boundary + frame + b"\r\n"
+            time.sleep(0.2)
 
-    safe_name = f"{uuid.uuid4().hex}{ext}"
-    dest_path = os.path.join(UPLOAD_DIR, safe_name)
-
-    with open(dest_path, "wb") as out:
-        shutil.copyfileobj(file.file, out)
-
-    # The /static mount serves from data/ — so uploads/ is accessible
-    served_url = f"/static/uploads/{safe_name}"
-    return JSONResponse({"filename": safe_name, "url": f"http://localhost:8001{served_url}", "path": dest_path})
+    return StreamingResponse(generate(), media_type="multipart/x-mixed-replace; boundary=frame")

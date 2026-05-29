@@ -1,0 +1,12 @@
+{
+    "office_id": "b25fcf41-1ef1-475c-89ac-8dfc88b8293b",
+    "camera_id": "CAM-b25fcf411ef1",
+    "office_type": "government",
+    "snapshot_timestamp": "2026-05-29T03:18:17.997544+05:30",
+    "people_in_queue": 10,
+    "estimated_wait_minutes": 80.0,
+    "crowd_level": "moderate",
+    "crowd_level_score": 2,
+    "wait_time_confidence": "high",
+    "source": "cctv"
+}

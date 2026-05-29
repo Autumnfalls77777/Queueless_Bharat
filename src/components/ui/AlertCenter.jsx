@@ -1,22 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { AlertTriangle, X, ShieldAlert, MapPin, Zap } from 'lucide-react';
+import { AlertTriangle, X, MapPin, Zap } from 'lucide-react';
 import { queueService } from '@/services/queueService';
+import { config } from '@/config';
 
 export default function AlertCenter() {
-  const [alerts, setAlerts] = useState([]);
   const [visibleAlerts, setVisibleAlerts] = useState([]);
 
   useEffect(() => {
+    if (config.useMockData) return;
+
     const fetchAlerts = async () => {
       try {
         const liveAlerts = await queueService.getEmergencyBroadcasts();
         
         // Find new critical alerts to show
         const newCritical = liveAlerts.filter(a => a.priority === 'critical' && a.active);
-        
-        setAlerts(newCritical);
-        
+
         // Show only the latest one if there are multiple, or cycle through them
         if (newCritical.length > 0) {
           setVisibleAlerts([newCritical[0]]);
@@ -29,7 +29,7 @@ export default function AlertCenter() {
     };
 
     fetchAlerts();
-    const interval = setInterval(fetchAlerts, 5000);
+    const interval = setInterval(fetchAlerts, 30000);
     return () => clearInterval(interval);
   }, []);
 

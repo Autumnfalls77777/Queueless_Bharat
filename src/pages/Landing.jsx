@@ -1,19 +1,95 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Clock, Bell, ChevronRight, Zap, TrendingUp, Users, ArrowRight,
-  Sparkles, Brain, AlertTriangle, CheckCircle2, Navigation2, Activity, Timer
+  Sparkles, Brain, AlertTriangle, CheckCircle2, Navigation2, Activity, Timer,
+  VideoOff
 } from 'lucide-react';
 import { OFFICES, CROWD_COLORS } from '@/data/mockOffices';
 import CrowdBadge from '@/components/ui/CrowdBadge';
 import { useLanguage } from '@/context/LanguageContext';
 import { useOfficeStore } from '@/context/OfficeStoreContext';
 
-const AI_INSIGHTS = [
-  { id: 'insight1', icon: CheckCircle2, color: '#1FA971', bg: '#D1FAE5', textKey: 'landing.insight1', type: 'good' },
-  { id: 'insight2', icon: AlertTriangle, color: '#E63946', bg: '#FEE2E2', textKey: 'landing.insight2', type: 'warn' },
-  { id: 'insight3', icon: TrendingUp, color: '#FF9933', bg: '#FEF3C7', textKey: 'landing.insight3', type: 'info' },
-];
+// ── Dynamic AI insights based on live camera data ─────────────────────────────
+function useDynamicInsights(allOffices) {
+  return useMemo(() => {
+    const officesWithCams = (allOffices || []).filter(o =>
+      (o.rawCameras && o.rawCameras.length > 0) ||
+      (o.cameras && o.cameras.length > 0) ||
+      (o.cctvFeeds && o.cctvFeeds.length > 0)
+    );
+
+    if (officesWithCams.length === 0) {
+      return [{
+        id: 'no-footage',
+        icon: VideoOff,
+        color: '#94A3B8',
+        bg: '#F1F5F9',
+        text: 'No Footage Available — Contact an Administrator to link CCTV cameras for live crowd monitoring.',
+        type: 'empty',
+      }];
+    }
+
+    const insights = [];
+    const sorted = [...officesWithCams].sort((a, b) => {
+      const levels = { low: 0, moderate: 1, heavy: 2 };
+      return (levels[a.crowdLevel] ?? 1) - (levels[b.crowdLevel] ?? 1);
+    });
+
+    const best = sorted[0];
+    const worst = sorted[sorted.length - 1];
+
+    if (best) {
+      const bestTime = best.bestTimeToVisit || '10–11:30 AM';
+      insights.push({
+        id: `best-${best.id}`,
+        icon: CheckCircle2,
+        color: '#1FA971',
+        bg: '#D1FAE5',
+        text: `Best time to visit ${best.name} is ${bestTime} today`,
+        type: 'good',
+      });
+    }
+
+    if (worst && worst.crowdLevel === 'heavy' && worst.id !== best?.id) {
+      insights.push({
+        id: `warn-${worst.id}`,
+        icon: AlertTriangle,
+        color: '#E63946',
+        bg: '#FEE2E2',
+        text: `${worst.name} currently overloaded — avoid till 3 PM`,
+        type: 'warn',
+      });
+    }
+
+    const lowQueue = officesWithCams.find(o =>
+      o.currentQueue != null && o.currentQueue <= 15 && o.currentQueue > 0
+    );
+    if (lowQueue) {
+      insights.push({
+        id: `low-${lowQueue.id}`,
+        icon: TrendingUp,
+        color: '#FF9933',
+        bg: '#FEF3C7',
+        text: `${lowQueue.name} has only ${lowQueue.currentQueue} in queue right now`,
+        type: 'info',
+      });
+    }
+
+    if (insights.length === 0) {
+      insights.push({
+        id: 'general',
+        icon: CheckCircle2,
+        color: '#1FA971',
+        bg: '#D1FAE5',
+        text: `${best.name} is being monitored — live crowd data is active`,
+        type: 'good',
+      });
+    }
+
+    return insights;
+  }, [allOffices]);
+}
 
 const QUICK_ACTIONS = [
   { label: 'Book Token', icon: Zap, color: '#FF9933', bg: '#FFF7ED', to: '/map' },
@@ -30,8 +106,11 @@ function SmartHeroCard({ office }) {
     return () => clearInterval(t);
   }, []);
 
-  const occupancyPct = Math.round((office.currentOccupancy / office.maxCapacity) * 100);
-  const crowdColor = CROWD_COLORS[office.crowdLevel];
+  const safeOffice = office || OFFICES[0];
+  const maxCapacity = Number(safeOffice.maxCapacity) || 100;
+  const currentOccupancy = Number(safeOffice.currentOccupancy ?? safeOffice.currentQueue ?? 0);
+  const occupancyPct = Math.max(0, Math.min(100, Math.round((currentOccupancy / maxCapacity) * 100)));
+  const crowdColor = CROWD_COLORS[safeOffice.crowdLevel] || { bg: '#9CA3AF', light: '#F3F4F6', text: '#374151', label: 'Offline' };
 
   return (
     <motion.div
@@ -48,16 +127,16 @@ function SmartHeroCard({ office }) {
               <div className="w-1.5 h-1.5 rounded-full bg-[#1FA971] pulse-green" />
               <span className="font-inter text-xs text-white/50 uppercase tracking-wider">{t('landing.nearestOffice')}</span>
             </div>
-            <h3 className="font-poppins font-bold text-white text-base leading-tight">{office.name}</h3>
+            <h3 className="font-poppins font-bold text-white text-base leading-tight">{safeOffice.name}</h3>
             <p className="font-inter text-xs text-white/50 mt-0.5">{office.city} • {office.distance}</p>
           </div>
-          <CrowdBadge level={office.crowdLevel} size="sm" pulse />
+          <CrowdBadge level={safeOffice.crowdLevel || 'low'} size="sm" pulse={!!safeOffice.crowdLevel} />
         </div>
 
         <div className="grid grid-cols-3 gap-3 mb-4">
           {[
-            { val: office.currentQueue, label: t('landing.inQueue'), icon: Users, color: '#FF9933' },
-            { val: `${office.avgWait}m`, label: t('landing.wait'), icon: Clock, color: '#1FA971' },
+            { val: safeOffice.currentQueue ?? 'N/A', label: t('landing.inQueue'), icon: Users, color: '#FF9933' },
+            { val: safeOffice.avgWait == null ? 'N/A' : `${safeOffice.avgWait}m`, label: t('landing.wait'), icon: Clock, color: '#1FA971' },
             { val: `${occupancyPct}%`, label: t('landing.capacity'), icon: Activity, color: '#60A5FA' },
           ].map((m, i) => (
             <div key={i} className="bg-white/8 rounded-2xl p-3 text-center backdrop-blur-sm border border-white/5">
@@ -70,7 +149,7 @@ function SmartHeroCard({ office }) {
 
         <div className="bg-white/6 rounded-2xl p-3 mb-4 flex items-start gap-2 border border-white/5">
           <Sparkles size={13} className="text-saffron shrink-0 mt-0.5" />
-          <p className="font-inter text-xs text-white/70 leading-relaxed">{office.aiPredictionKey ? t(office.aiPredictionKey) : office.aiPrediction}</p>
+          <p className="font-inter text-xs text-white/70 leading-relaxed">{safeOffice.aiPredictionKey ? t(safeOffice.aiPredictionKey) : safeOffice.aiPrediction}</p>
         </div>
 
         <div className="mb-1">
@@ -89,7 +168,7 @@ function SmartHeroCard({ office }) {
           </div>
         </div>
 
-        <Link to={`/office/${office.id}`} className="block mt-4">
+        <Link to={`/office/${safeOffice.id}`} className="block mt-4">
           <button className="w-full py-3 rounded-2xl bg-[#FF9933] text-white font-poppins font-bold text-sm shadow-md hover:bg-[#e68a2e] active:scale-[0.98] transition-all flex items-center justify-center">
             {t('landing.bookToken')} <ArrowRight className="ml-1" size={16} />
           </button>
@@ -136,6 +215,7 @@ export default function Landing() {
   const [liveTime, setLiveTime] = useState(new Date());
   const [insightIdx, setInsightIdx] = useState(0);
   const { allOffices } = useOfficeStore();
+  const dynamicInsights = useDynamicInsights(allOffices);
   const nearestOffice = allOffices && allOffices.length > 0 
     ? [...allOffices].sort((a, b) => {
         const aHasCam = (a.rawCameras?.length > 0 || a.cameras?.length > 0) ? 1 : 0;
@@ -151,9 +231,13 @@ export default function Landing() {
   }, []);
 
   useEffect(() => {
-    const t = setInterval(() => setInsightIdx(p => (p + 1) % AI_INSIGHTS.length), 3500);
-    return () => clearInterval(t);
-  }, []);
+    if (dynamicInsights.length > 1) {
+      const t = setInterval(() => setInsightIdx(p => (p + 1) % dynamicInsights.length), 3500);
+      return () => clearInterval(t);
+    }
+  }, [dynamicInsights.length]);
+
+  const currentInsight = dynamicInsights[insightIdx % dynamicInsights.length];
 
   return (
     <div className="w-full pb-8 flex flex-col gap-6 md:gap-8">
@@ -194,23 +278,23 @@ export default function Landing() {
           </div>
         </div>
 
-        {/* Rotating AI Insight Banner */}
+        {/* Rotating AI Insight Banner — now dynamic */}
         <div className="mt-4 mb-1">
           <AnimatePresence mode="wait">
             <motion.div
-              key={insightIdx}
+              key={currentInsight?.id || insightIdx}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.3 }}
               className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/8 border border-white/10"
             >
-              {React.createElement(AI_INSIGHTS[insightIdx].icon, {
+              {currentInsight && React.createElement(currentInsight.icon, {
                 size: 13,
-                style: { color: AI_INSIGHTS[insightIdx].color },
+                style: { color: currentInsight.color },
                 className: 'shrink-0'
               })}
-              <span className="font-inter text-xs text-white/70 line-clamp-1">{t(AI_INSIGHTS[insightIdx].textKey)}</span>
+              <span className="font-inter text-xs text-white/70 line-clamp-1">{currentInsight?.text}</span>
               <Brain size={11} className="text-saffron shrink-0 ml-auto" />
             </motion.div>
           </AnimatePresence>
@@ -249,7 +333,7 @@ export default function Landing() {
           </div>
         </div>
 
-        {/* Right Column: AI Recommendations */}
+        {/* Right Column: AI Recommendations — now dynamic */}
         <div className="lg:col-span-5 flex flex-col gap-4">
           <div className="flex items-center gap-2 mb-1">
             <div className="w-8 h-8 rounded-xl bg-[#0B1F3A] flex items-center justify-center shadow-md">
@@ -258,14 +342,18 @@ export default function Landing() {
             <h3 className="font-poppins font-bold text-foreground text-lg">{t('landing.aiInsights')}</h3>
           </div>
           <div className="flex flex-col gap-3">
-            {AI_INSIGHTS.map((insight, i) => (
+            {dynamicInsights.map((insight, i) => (
               <motion.div
-                key={i}
+                key={insight.id}
                 initial={{ opacity: 0, x: 12 }}
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.08 }}
-                className="flex items-start gap-3 p-4 bg-white dark:bg-[#0f2040] rounded-2xl card-shadow border border-border/30 dark:border-white/10 hover:border-[#0B1F3A]/20 dark:hover:border-white/20 transition-all hover:shadow-lg"
+                className={`flex items-start gap-3 p-4 bg-white dark:bg-[#0f2040] rounded-2xl card-shadow border ${
+                  insight.type === 'empty'
+                    ? 'border-dashed border-border/50 dark:border-white/20'
+                    : 'border-border/30 dark:border-white/10 hover:border-[#0B1F3A]/20 dark:hover:border-white/20'
+                } transition-all hover:shadow-lg`}
               >
                 <div
                   className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm"
@@ -273,7 +361,11 @@ export default function Landing() {
                 >
                   <insight.icon size={18} style={{ color: insight.color }} />
                 </div>
-                <p className="font-inter text-sm md:text-base text-foreground/80 leading-relaxed font-medium">{t(insight.textKey)}</p>
+                <p className={`font-inter text-sm md:text-base leading-relaxed font-medium ${
+                  insight.type === 'empty' ? 'text-muted-foreground' : 'text-foreground/80'
+                }`}>
+                  {insight.text}
+                </p>
               </motion.div>
             ))}
           </div>

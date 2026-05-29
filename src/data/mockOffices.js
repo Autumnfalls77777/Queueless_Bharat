@@ -185,6 +185,8 @@ export const CROWD_COLORS = {
   low: { bg: '#1FA971', light: '#D1FAE5', text: '#065F46', label: 'Low Crowd' },
   moderate: { bg: '#F5B700', light: '#FEF3C7', text: '#92400E', label: 'Moderate' },
   heavy: { bg: '#E63946', light: '#FEE2E2', text: '#991B1B', label: 'Heavy Crowd' },
+  high: { bg: '#E63946', light: '#FEE2E2', text: '#991B1B', label: 'Heavy Crowd' },
+  very_high: { bg: '#C0002A', light: '#FEE2E2', text: '#7F1D1D', label: 'Very Heavy' },
 };
 
 export const OFFICE_TYPES = {

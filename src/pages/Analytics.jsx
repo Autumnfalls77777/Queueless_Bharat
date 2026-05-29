@@ -9,14 +9,9 @@ import {
   Sparkles, Brain, Activity, AlertTriangle, CheckCircle2, Target,
   Cpu
 } from 'lucide-react';
-import {
-  HOURLY_CROWD_DATA,
-  OFFICE_TYPE_DISTRIBUTION, AI_RECOMMENDATIONS
-} from '@/data/mockAnalytics';
 import { SkeletonStatCard, SkeletonLine } from '@/components/ui/SkeletonCard';
 import { useLanguage } from '@/context/LanguageContext';
-import { mlService } from '@/services/queueService';
-import { OFFICES } from '@/data/mockOffices';
+import { queueService } from '@/services/queueService';
 
 // Different data per tab
 const WEEK_DATA = [
@@ -47,7 +42,7 @@ const CITY_DATA = [
 const ALERT_ICONS = { high: AlertTriangle, medium: TrendingUp, low: CheckCircle2, undefined: Zap };
 const ALERT_COLORS = { high: '#E63946', medium: '#F5B700', low: '#1FA971' };
 const ALERT_BG = { high: '#FEE2E2', medium: '#FEF3C7', low: '#D1FAE5' };
-const ICON_MAP_REC = { '⏰': Clock, '⚠️': AlertTriangle, '📈': TrendingUp, '✅': CheckCircle2 };
+const PIE_COLORS = ['#4F46E5', '#0B1F3A', '#1FA971', '#F5B700', '#E63946', '#6B7280'];
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload?.length) {
@@ -91,13 +86,58 @@ function KpiCard({ label, value, icon: KpiIcon, color, delta, positive, delay })
   );
 }
 
-function AiInsightCard({ rec, delay }) {
-  const { t } = useLanguage();
-  const RIcon = ALERT_ICONS[rec.impact] ?? Zap;
-  const recColor = ALERT_COLORS[rec.impact];
-  const recBg = ALERT_BG[rec.impact];
+function buildLiveAnalytics(offices) {
+  const monitored = offices.filter((office) => office.monitoringAvailable || office.mlActive || office.currentQueue != null);
+  const totalQueue = monitored.reduce((sum, office) => sum + Number(office.currentQueue || 0), 0);
+  const avgWait = monitored.length
+    ? Math.round(monitored.reduce((sum, office) => sum + Number(office.avgWait || 0), 0) / monitored.length)
+    : 0;
+  const byType = new Map();
 
-  const transKey = rec.id === 1 ? 'bestVisit' : rec.id === 2 ? 'peakLoad' : rec.id === 3 ? 'thursdaySurge' : 'lowTraffic';
+  monitored.forEach((office) => {
+    const type = office.type || 'government';
+    byType.set(type, (byType.get(type) || 0) + Number(office.currentQueue || 0));
+  });
+
+  const distribution = [...byType.entries()]
+    .map(([name, value], index) => ({
+      name,
+      value: totalQueue > 0 ? Math.round((value / totalQueue) * 100) : 0,
+      count: value,
+      color: PIE_COLORS[index % PIE_COLORS.length],
+    }))
+    .filter((item) => item.count > 0);
+
+  const sorted = [...monitored].sort((a, b) => Number(b.currentQueue || 0) - Number(a.currentQueue || 0));
+  const chart = sorted.map((office) => ({
+    time: (office.name || 'Office').split(' ').slice(0, 2).join(' '),
+    crowd: Number(office.currentQueue || 0),
+    predicted: Number(office.currentQueue || 0),
+  }));
+
+  const recommendations = sorted.slice(0, 3).map((office) => ({
+    id: office.id,
+    title: Number(office.currentQueue || 0) > 20 ? 'High crowd detected' : 'Monitoring active',
+    description: `${office.name}: ${office.currentQueue ?? 0} people, ${office.avgWait ?? 0} min wait`,
+    confidence: office.mlActive ? 95 : 70,
+    impact: Number(office.currentQueue || 0) > 20 ? 'high' : Number(office.currentQueue || 0) > 8 ? 'medium' : 'low',
+  }));
+
+  return {
+    monitored,
+    totalQueue,
+    avgWait,
+    liveOfficeCount: monitored.filter((office) => office.mlActive).length,
+    distribution,
+    chart,
+    recommendations,
+  };
+}
+
+function LiveInsightCard({ rec, delay }) {
+  const RIcon = ALERT_ICONS[rec.impact] ?? Zap;
+  const recColor = ALERT_COLORS[rec.impact] || '#1FA971';
+  const recBg = ALERT_BG[rec.impact] || '#D1FAE5';
 
   return (
     <motion.div
@@ -110,54 +150,42 @@ function AiInsightCard({ rec, delay }) {
         <RIcon size={16} style={{ color: recColor }} />
       </div>
       <div className="flex-1">
-        <div className="flex items-center justify-between mb-1">
-          <p className="font-poppins font-semibold text-sm text-foreground">{t(`analytics.rec.${transKey}`)}</p>
-          <span
-            className="text-xs font-inter font-medium px-2 py-0.5 rounded-full shrink-0"
-            style={{ color: recColor, backgroundColor: recBg }}
-          >
+        <div className="flex items-center justify-between mb-1 gap-2">
+          <p className="font-poppins font-semibold text-sm text-foreground">{rec.title}</p>
+          <span className="text-xs font-inter font-medium px-2 py-0.5 rounded-full shrink-0" style={{ color: recColor, backgroundColor: recBg }}>
             {rec.confidence}%
           </span>
         </div>
-        <p className="font-inter text-xs text-muted-foreground leading-relaxed">{t(`analytics.rec.${transKey}Desc`)}</p>
+        <p className="font-inter text-xs text-muted-foreground leading-relaxed">{rec.description}</p>
       </div>
     </motion.div>
   );
-}
-
-// Convert a ML crowd level string to a rough numeric value for the chart
-function crowdLevelToNum(level) {
-  return level === 'very_high' ? 90 : level === 'high' ? 65 : level === 'moderate' ? 35 : 15;
 }
 
 export default function Analytics() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('today');
   const { t } = useLanguage();
-  // Real ML data for the Today chart
-  const [mlHourlyData, setMlHourlyData] = useState(null);
-  const [mlDataSource, setMlDataSource] = useState('mock'); // 'mock' | 'live'
+  const [liveAnalytics, setLiveAnalytics] = useState(() => buildLiveAnalytics([]));
 
-  // Fetch ML predictions for a representative office when in 'today' tab
   useEffect(() => {
-    if (tab !== 'today') return;
-    const firstOffice = OFFICES[0];
-    if (!firstOffice) return;
-    const officeType = firstOffice.type?.toLowerCase().replace(/ /g, '_') ?? 'government';
-    mlService.predictCrowd(firstOffice.id, officeType)
-      .then(data => {
-        if (data?.hourly_predictions?.length) {
-          const chartData = data.hourly_predictions.map(p => ({
-            time: `${p.hour_slot}:00`,
-            crowd: crowdLevelToNum(p.predicted_crowd_level),
-            predicted: crowdLevelToNum(p.predicted_crowd_level),
-          }));
-          setMlHourlyData(chartData);
-          setMlDataSource(data.hourly_predictions[0]?.source ?? 'live');
-        }
-      })
-      .catch(() => { /* silently fall back to mock */ });
-  }, [tab]);
+    let mounted = true;
+    const loadLiveAnalytics = async () => {
+      try {
+        const offices = await queueService.getOffices();
+        if (mounted) setLiveAnalytics(buildLiveAnalytics(offices));
+      } catch (error) {
+        console.error('Failed to load live analytics:', error);
+        if (mounted) setLiveAnalytics(buildLiveAnalytics([]));
+      }
+    };
+    loadLiveAnalytics();
+    const interval = setInterval(loadLiveAnalytics, 60000);
+    return () => {
+      mounted = false;
+      clearInterval(interval);
+    };
+  }, []);
 
   useEffect(() => {
     setLoading(true);
@@ -237,10 +265,10 @@ export default function Analytics() {
                   </div>
                 ) : tab === 'today' ? (
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
-                    <KpiCard label={t('analytics.kpi.tokensToday')} value="2,847" icon={Zap} color="#FF9933" delta="+12%" positive delay={0} />
-                    <KpiCard label={t('analytics.kpi.avgWaitTime')} value="34 min" icon={Clock} color="#1FA971" delta="-8min" positive delay={0.05} />
-                    <KpiCard label={t('analytics.kpi.liveOffices')} value="156" icon={Building2} color="#0B1F3A" delay={0.1} />
-                    <KpiCard label={t('analytics.kpi.citizensServed')} value="12.4K" icon={Users} color="#4F46E5" delta="+5%" positive delay={0.15} />
+                    <KpiCard label={t('analytics.kpi.tokensToday')} value={liveAnalytics.totalQueue.toLocaleString()} icon={Zap} color="#FF9933" delay={0} />
+                    <KpiCard label={t('analytics.kpi.avgWaitTime')} value={`${liveAnalytics.avgWait} min`} icon={Clock} color="#1FA971" delay={0.05} />
+                    <KpiCard label={t('analytics.kpi.liveOffices')} value={liveAnalytics.liveOfficeCount.toLocaleString()} icon={Building2} color="#0B1F3A" delay={0.1} />
+                    <KpiCard label={t('analytics.kpi.citizensServed')} value={liveAnalytics.monitored.length.toLocaleString()} icon={Users} color="#4F46E5" delay={0.15} />
                   </div>
                 ) : tab === 'week' ? (
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
@@ -274,14 +302,14 @@ export default function Analytics() {
                   </div>
                   {loading ? <SkeletonLine className="h-40 w-full rounded-xl" /> : (
                     <>
-                      {mlHourlyData && (
+                      {liveAnalytics.chart.length > 0 && (
                         <div className="flex items-center gap-1.5 mb-2">
                           <Cpu size={11} className="text-[#4F46E5]" />
-                          <span className="font-inter text-xs text-[#4F46E5]">ML predictions active</span>
+                          <span className="font-inter text-xs text-[#4F46E5]">Live ML snapshots active</span>
                         </div>
                       )}
-                      <ResponsiveContainer width="100%" height={160}>
-                        <AreaChart data={mlHourlyData ?? HOURLY_CROWD_DATA}>
+                      <ResponsiveContainer width="99%" height={160}>
+                        <AreaChart data={liveAnalytics.chart.length > 0 ? liveAnalytics.chart : []}>
                           <defs>
                             <linearGradient id="gActual" x1="0" y1="0" x2="0" y2="1">
                               <stop offset="5%" stopColor="#FF9933" stopOpacity={0.3} />
@@ -293,7 +321,7 @@ export default function Analytics() {
                             </linearGradient>
                           </defs>
                           <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" vertical={false} />
-                          <XAxis dataKey="time" tick={{ fontSize: 9, fill: '#9CA3AF', fontFamily: 'Inter' }} axisLine={false} tickLine={false} interval={2} />
+                          <XAxis dataKey="time" tick={{ fontSize: 9, fill: '#9CA3AF', fontFamily: 'Inter' }} axisLine={false} tickLine={false} interval={0} />
                           <YAxis hide />
                           <Tooltip content={<CustomTooltip />} />
                           <Area type="monotone" dataKey="crowd" name="Actual" stroke="#FF9933" strokeWidth={2.5} fill="url(#gActual)" dot={false} />
@@ -312,7 +340,7 @@ export default function Analytics() {
                     <p className="font-inter text-xs text-muted-foreground">{t('analytics.chart2.desc')}</p>
                   </div>
                   {loading ? <SkeletonLine className="h-40 w-full rounded-xl" /> : (
-                    <ResponsiveContainer width="100%" height={160}>
+                    <ResponsiveContainer width="99%" height={160}>
                       <BarChart data={WEEK_DATA} barGap={4}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" vertical={false} />
                         <XAxis dataKey="day" tick={{ fontSize: 10, fill: '#9CA3AF', fontFamily: 'Inter' }} axisLine={false} tickLine={false} />
@@ -333,7 +361,7 @@ export default function Analytics() {
                     <p className="font-inter text-xs text-muted-foreground">{t('analytics.chart3.desc')}</p>
                   </div>
                   {loading ? <SkeletonLine className="h-40 w-full rounded-xl" /> : (
-                    <ResponsiveContainer width="100%" height={160}>
+                    <ResponsiveContainer width="99%" height={160}>
                       <LineChart data={MONTH_DATA}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" vertical={false} />
                         <XAxis dataKey="week" tick={{ fontSize: 10, fill: '#9CA3AF', fontFamily: 'Inter' }} axisLine={false} tickLine={false} />
@@ -352,43 +380,54 @@ export default function Analytics() {
           {/* Right Column: Secondary Charts & Insights */}
           <div className="lg:col-span-4 flex flex-col gap-6">
             {/* Secondary chart - changes per tab */}
-                {tab === 'today' && (
-                  <div className="bg-card rounded-2xl p-5 card-shadow border border-border/20">
+            {tab === 'today' && (
+              <div className="bg-card rounded-2xl p-5 card-shadow border border-border/20">
                 <h3 className="font-poppins font-semibold text-sm mb-1">{t('analytics.officeDist.title')}</h3>
                 <p className="font-inter text-xs text-muted-foreground mb-4">{t('analytics.officeDist.desc')}</p>
-                <div className="flex items-center gap-4">
-                  <ResponsiveContainer width={130} height={130}>
-                    <PieChart>
-                      <Pie data={OFFICE_TYPE_DISTRIBUTION} cx="50%" cy="50%" innerRadius={38} outerRadius={58} dataKey="value" paddingAngle={3}>
-                        {OFFICE_TYPE_DISTRIBUTION.map((entry, i) => <Cell key={i} fill={entry.color} />)}
-                      </Pie>
-                      <Tooltip formatter={(v, n, p) => [`${v}%`, t(`category.${p.payload.name}`)]} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="flex-1 space-y-2">
-                    {OFFICE_TYPE_DISTRIBUTION.map((item, i) => (
-                      <div key={i} className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5">
-                          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }} />
-                          <span className="font-inter text-xs text-foreground">{t(`category.${item.name}`)}</span>
+                {loading ? <SkeletonLine className="h-32 w-full rounded-xl" /> : (
+                  <div className="flex items-center gap-4">
+                    <ResponsiveContainer width={130} height={130}>
+                      <PieChart>
+                        <Pie data={liveAnalytics.distribution} cx="50%" cy="50%" innerRadius={38} outerRadius={58} dataKey="value" paddingAngle={3}>
+                          {liveAnalytics.distribution.map((entry, i) => <Cell key={i} fill={entry.color} />)}
+                        </Pie>
+                        <Tooltip formatter={(v, n, p) => {
+                          const translated = t(`category.${p.payload.name}`);
+                          const label = translated !== `category.${p.payload.name}` ? translated : (p.payload.name ? p.payload.name.charAt(0).toUpperCase() + p.payload.name.slice(1) : '');
+                          return [`${v}%`, label];
+                        }} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="flex-1 space-y-2">
+                      {(liveAnalytics.distribution.length > 0 ? liveAnalytics.distribution : [{ name: 'government', value: 0, color: '#6B7280' }]).map((item, i) => {
+                        const translated = t(`category.${item.name}`);
+                        const displayLabel = translated !== `category.${item.name}` ? translated : (item.name ? item.name.charAt(0).toUpperCase() + item.name.slice(1) : '');
+                        return (
+                        <div key={i} className="flex items-center justify-between">
+                          <span className="flex items-center gap-2 font-inter text-xs text-muted-foreground">
+                            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+                            {displayLabel}
+                          </span>
+                          <span className="font-inter text-xs font-semibold text-foreground">{item.value}%</span>
                         </div>
-                        <span className="font-inter text-xs font-semibold text-muted-foreground">{item.value}%</span>
-                      </div>
-                    ))}
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             )}
 
-                {tab === 'week' && (
-                  <div className="bg-card rounded-2xl p-5 card-shadow border border-border/20">
-                <h3 className="font-poppins font-semibold text-sm mb-4">{t('analytics.avgWaitDay.title')}</h3>
-                {loading ? <SkeletonLine className="h-28 w-full rounded-xl" /> : (
-                  <ResponsiveContainer width="100%" height={110}>
+            {tab === 'week' && (
+              <div className="bg-card rounded-2xl p-5 card-shadow border border-border/20">
+                <h3 className="font-poppins font-semibold text-sm mb-1">{t('analytics.avgWaitDay.title')}</h3>
+                <p className="font-inter text-xs text-muted-foreground mb-4">{t('analytics.chart2.desc')}</p>
+                {loading ? <SkeletonLine className="h-32 w-full rounded-xl" /> : (
+                  <ResponsiveContainer width="99%" height={140}>
                     <AreaChart data={WEEK_DATA}>
                       <defs>
                         <linearGradient id="gWait" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.25} />
+                          <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.28} />
                           <stop offset="95%" stopColor="#4F46E5" stopOpacity={0} />
                         </linearGradient>
                       </defs>
@@ -403,8 +442,8 @@ export default function Analytics() {
               </div>
             )}
 
-                {tab === 'month' && (
-                  <div className="bg-card rounded-2xl p-5 card-shadow border border-border/20">
+            {tab === 'month' && (
+              <div className="bg-card rounded-2xl p-5 card-shadow border border-border/20">
                 <h3 className="font-poppins font-semibold text-sm mb-4">{t('analytics.cityLoad.title')}</h3>
                 {loading ? <SkeletonLine className="h-32 w-full rounded-xl" /> : (
                   <div className="space-y-3">
@@ -444,9 +483,15 @@ export default function Analytics() {
                   <div className="space-y-4">
                 {loading
                   ? [0,1,2].map(i => <SkeletonStatCard key={i} />)
-                  : AI_RECOMMENDATIONS.slice(0, tab === 'today' ? 4 : 2).map((rec, i) => (
-                    <AiInsightCard key={rec.id} rec={rec} delay={0.1 + i * 0.07} />
-                  ))
+                  : liveAnalytics.recommendations.length > 0
+                    ? liveAnalytics.recommendations.map((rec, i) => (
+                      <LiveInsightCard key={rec.id} rec={rec} delay={0.1 + i * 0.07} />
+                    ))
+                    : (
+                      <div className="rounded-2xl border border-dashed border-border/40 p-4 text-sm text-muted-foreground">
+                        No live CCTV analytics yet. Upload footage from Registered Nodes to populate this panel.
+                      </div>
+                    )
                 }
                   </div>
                 </div>

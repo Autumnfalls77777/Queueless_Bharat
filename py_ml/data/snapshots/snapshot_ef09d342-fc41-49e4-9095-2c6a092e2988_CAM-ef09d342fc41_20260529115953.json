@@ -1,0 +1,9 @@
+{
+    "office_id": "ef09d342-fc41-49e4-9095-2c6a092e2988",
+    "camera_id": "CAM-ef09d342fc41",
+    "office_type": "hospital",
+    "snapshot_timestamp": "2026-05-29T11:59:53.509970+05:30",
+    "people_in_queue": 12,
+    "source": "cctv",
+    "confidence_score": 0.9
+}

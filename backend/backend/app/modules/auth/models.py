@@ -19,6 +19,9 @@ class User(Base):
     
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     phone_number = Column(String, unique=True, index=True, nullable=True) # Optional for anon
+    email = Column(String, unique=True, index=True, nullable=True)
+    password_hash = Column(String, nullable=True)
+    display_name = Column(String, nullable=True)
     hashed_verification_token = Column(String, nullable=True) # OTP hashed reference
     role = Column(Enum(RoleEnum), default=RoleEnum.ANONYMOUS, nullable=False)
     

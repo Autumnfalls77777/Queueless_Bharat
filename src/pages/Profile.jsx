@@ -1,13 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '@/context/LanguageContext';
 import { motion } from 'framer-motion';
 import { Bell, Bookmark, Shield, ChevronRight,
   Moon, Sun, LogIn, Settings, Ticket, TrendingUp,
-  HelpCircle, Info, ArrowRight, CheckCircle2, Zap
+  HelpCircle, Info, ArrowRight, CheckCircle2, Zap, LogOut, MessageSquare
 } from 'lucide-react';
+import { useToast } from '@/components/ui/use-toast';
+import { format } from 'date-fns';
+import { ENDPOINTS } from '@/api/endpoints';
+import { nodeApiClient } from '@/api/apiClient';
 import { OFFICES } from '@/data/mockOffices';
 import CrowdBadge from '@/components/ui/CrowdBadge';
+import { useAuth } from '@/lib/AuthContext';
+import { officePath } from '@/utils/routes';
 
 const SAVED_OFFICES = OFFICES.slice(0, 3);
 
@@ -19,9 +25,9 @@ const RECENT_TOKENS = [
 
 const MENU_ITEMS = [
   { icon: Bell, label: 'Notification Preferences', path: '/alerts', color: '#FF9933' },
-  { icon: Shield, label: 'Privacy & Security', path: '#', color: '#4F46E5' },
-  { icon: HelpCircle, label: 'Help & Support', path: '#', color: '#1FA971' },
-  { icon: Info, label: 'About Queue-less BHARAT', path: '#', color: '#0B1F3A' },
+  { icon: Shield, label: 'Privacy & Security', path: '/privacy', color: '#4F46E5' },
+  { icon: HelpCircle, label: 'Help & Support', path: '/support', color: '#1FA971' },
+  { icon: Info, label: 'About Queue-less BHARAT', path: '/about', color: '#0B1F3A' },
 ];
 
 function StatBadge({ value, label, color }) {
@@ -35,7 +41,26 @@ function StatBadge({ value, label, color }) {
 
 export default function Profile() {
   const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
-  const [isGuest] = useState(true);
+  const [tokens, setTokens] = useState(RECENT_TOKENS);
+  const { user, isAuthenticated, logout } = useAuth();
+  const isAdmin = isAuthenticated && user?.role === 'admin';
+  const isGuest = !isAuthenticated;
+  const { toast } = useToast();
+  const [userTickets, setUserTickets] = useState([]);
+
+  useEffect(() => {
+    if (isAuthenticated && user?.email) {
+      nodeApiClient(ENDPOINTS.TICKETS.USER_LIST(user.email))
+        .then(setUserTickets)
+        .catch(console.error);
+    }
+  }, [isAuthenticated, user]);
+
+  const removeToken = (e, id) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setTokens(tokens.filter(t => t.id !== id));
+  };
 
   const toggleDarkMode = () => {
     const isDark = !darkMode;
@@ -50,6 +75,17 @@ export default function Profile() {
   };
 
   const { t } = useLanguage();
+
+  const handleMenuClick = (e, path) => {
+    if (isGuest && (path === '/support' || path === '/privacy')) {
+      e.preventDefault();
+      toast({
+        title: "Requires Login First",
+        description: "You must be logged in to access this page.",
+        variant: "destructive"
+      });
+    }
+  };
 
   return (
     <div className="w-full pb-12 flex flex-col items-center">
@@ -71,13 +107,13 @@ export default function Profile() {
                 )}
               </div>
               <div>
-                <h2 className="font-poppins font-bold text-white text-lg">{t('profile.guestUser')}</h2>
-                <p className="font-inter text-white/50 text-xs mt-0.5">{t('profile.loginToPersonalize')}</p>
+                <h2 className="font-poppins font-bold text-white text-lg">{isGuest ? t('profile.guestUser') : user?.name}</h2>
+                <p className="font-inter text-white/50 text-xs mt-0.5">{isGuest ? t('profile.loginToPersonalize') : user?.email}</p>
               </div>
             </div>
-            <button className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center border border-white/10">
-              <Settings size={16} className="text-white/60" />
-            </button>
+            <Link to="/privacy" onClick={(e) => handleMenuClick(e, '/privacy')} className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center border border-white/10 hover:bg-white/20 transition-colors">
+              <Settings size={16} className="text-white/80" />
+            </Link>
           </div>
 
           {/* Stats row */}
@@ -140,7 +176,7 @@ export default function Profile() {
             <Link to="/map" className="text-xs font-inter text-saffron">{t('profile.viewAll')}</Link>
           </div>
           {SAVED_OFFICES.map((office, i) => (
-            <Link key={office.id} to={`/office/${office.id}`}>
+            <Link key={office.id} to={officePath(office)}>
               <div className={`flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors ${i < SAVED_OFFICES.length - 1 ? 'border-b border-border/20' : ''}`}>
                 <div className="w-9 h-9 rounded-xl bg-[#F0F4F8] flex items-center justify-center text-base shrink-0">
                   {['🪪', '🏦', '🚂'][i]}
@@ -162,26 +198,76 @@ export default function Profile() {
               transition={{ delay: 0.15 }}
               className="bg-card rounded-2xl card-shadow border border-border/20 transition-colors"
             >
-          <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-border/20">
-            <div className="flex items-center gap-2">
-              <Ticket size={15} className="text-[#FF9933]" />
-              <span className="font-poppins font-semibold text-sm">{t('profile.recentTokens')}</span>
-            </div>
-          </div>
-          {RECENT_TOKENS.map((token, i) => (
-            <Link key={token.id} to={`/office/${token.id}`}>
-              <div className={`flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 transition-colors ${i < RECENT_TOKENS.length - 1 ? 'border-b border-border/20' : ''}`}>
-                <div className="w-8 h-8 rounded-full bg-[#1FA971]/10 flex items-center justify-center shrink-0">
-                  <CheckCircle2 size={16} className="text-[#1FA971]" />
+              <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-border/20">
+                <div className="flex items-center gap-2">
+                  <Ticket size={15} className="text-[#FF9933]" />
+                  <span className="font-poppins font-semibold text-sm">{t('profile.recentTokens')}</span>
                 </div>
-                <div className="flex-1">
-                  <p className="font-poppins font-semibold text-sm text-foreground">{t(`office.${token.office.replace(/\s+/g, '')}`) || token.office}</p>
-                  <p className="font-inter text-xs text-muted-foreground mt-0.5">{t(`service.${token.service.replace(/\s+/g, '')}`) || token.service} • {t(`date.${token.date.replace(/\s+/g, '')}`) || token.date}</p>
-                </div>
-                <span className="font-inter text-xs font-medium text-muted-foreground">{token.id}</span>
               </div>
-            </Link>
-          ))}</motion.div>
+              {tokens.map((token, i) => (
+                <Link key={token.id} to={`/token/${token.id}`}>
+                  <div className={`flex items-center justify-between px-4 py-3.5 hover:bg-gray-50 transition-colors ${i < tokens.length - 1 ? 'border-b border-border/20' : ''}`}>
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-[#1FA971]/10 flex items-center justify-center shrink-0">
+                        <CheckCircle2 size={16} className="text-[#1FA971]" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="font-poppins font-semibold text-sm text-foreground">{t(`office.${token.office.replace(/\s+/g, '')}`) || token.office}</p>
+                        <p className="font-inter text-xs text-muted-foreground mt-0.5">{t(`service.${token.service.replace(/\s+/g, '')}`) || token.service} • {t(`date.${token.date.replace(/\s+/g, '')}`) || token.date}</p>
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end gap-1">
+                      <span className="font-inter text-xs font-medium text-muted-foreground">{token.id}</span>
+                      <button onClick={(e) => removeToken(e, token.id)} className="text-[10px] text-red-500 font-semibold hover:underline">Clear</button>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </motion.div>
+
+            {/* My Tickets */}
+            {isAuthenticated && userTickets.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.18 }}
+                className="bg-card rounded-2xl card-shadow border border-border/20 transition-colors"
+              >
+                <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-border/20">
+                  <div className="flex items-center gap-2">
+                    <HelpCircle size={15} className="text-[#1FA971]" />
+                    <span className="font-poppins font-semibold text-sm">Tickets</span>
+                  </div>
+                </div>
+                {userTickets.map((ticket, i) => (
+                  <div key={ticket.id} className={`flex items-center justify-between px-4 py-3.5 hover:bg-gray-50 transition-colors ${i < userTickets.length - 1 ? 'border-b border-border/20' : ''}`}>
+                    <div className="flex items-start gap-3 flex-1 min-w-0">
+                      <div className="w-8 h-8 rounded-full bg-[#1FA971]/10 flex items-center justify-center shrink-0">
+                        <MessageSquare size={16} className="text-[#1FA971]" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-poppins font-semibold text-sm text-foreground truncate">{ticket.subject || "Support Request"}</p>
+                        <p className="font-inter text-xs text-muted-foreground mt-0.5 truncate">{ticket.message}</p>
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end gap-1 shrink-0 ml-3">
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase ${
+                        ticket.status === 'OPEN' ? 'bg-amber-100 text-amber-700' :
+                        ticket.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' :
+                        ticket.status === 'REJECTED' ? 'bg-red-100 text-red-700' :
+                        ticket.status === 'HOLD' ? 'bg-purple-100 text-purple-700' :
+                        'bg-blue-100 text-blue-700'
+                      }`}>
+                        {ticket.status}
+                      </span>
+                      <span className="font-inter text-[10px] font-medium text-muted-foreground">
+                        {format(new Date(ticket.updatedAt || ticket.createdAt), 'MMM dd, h:mm a')}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </motion.div>
+            )}
           </div>
 
           <div className="lg:col-span-4 flex flex-col gap-6">
@@ -223,7 +309,7 @@ export default function Profile() {
               'About Queue-less BHARAT': t('profile.aboutApp'),
             };
             return (
-              <Link key={item.label} to={item.path}>
+              <Link key={item.label} to={item.path} onClick={(e) => handleMenuClick(e, item.path)}>
                 <div className={`flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 transition-colors ${i < MENU_ITEMS.length - 1 ? 'border-b border-border/20' : ''}`}>
                   <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ backgroundColor: item.color + '15' }}>
                     <item.icon size={15} style={{ color: item.color }} />
@@ -236,26 +322,37 @@ export default function Profile() {
           })}
         </motion.div>
 
-        {/* Admin link */}
-        <Link to="/admin">
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.25 }}
-            className="flex items-center gap-3 p-4 bg-[#0B1F3A] rounded-2xl card-shadow"
-          >
-            <div className="w-10 h-10 rounded-xl bg-saffron/15 flex items-center justify-center">
-              <TrendingUp size={18} className="text-saffron" />
-            </div>
-            <div className="flex-1">
-              <p className="font-poppins font-semibold text-sm text-white">{t('profile.adminDashboard')}</p>
-              <p className="font-inter text-xs text-white/40">{t('profile.officeMgmt')}</p>
-            </div>
-            <ArrowRight size={15} className="text-saffron" />
-          </motion.div>
-        </Link>
+        {isAdmin && (
+          <Link to="/admin">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.25 }}
+              className="flex items-center gap-3 p-4 bg-[#0B1F3A] rounded-2xl card-shadow"
+            >
+              <div className="w-10 h-10 rounded-xl bg-saffron/15 flex items-center justify-center">
+                <TrendingUp size={18} className="text-saffron" />
+              </div>
+              <div className="flex-1">
+                <p className="font-poppins font-semibold text-sm text-white">{t('profile.adminDashboard')}</p>
+                <p className="font-inter text-xs text-white/40">{t('profile.officeMgmt')}</p>
+              </div>
+              <ArrowRight size={15} className="text-saffron" />
+            </motion.div>
+          </Link>
+        )}
 
-        <p className="text-center font-inter text-xs text-muted-foreground py-2">
+        {isAuthenticated && (
+          <button
+            onClick={() => logout(true)}
+            className="w-full py-3.5 rounded-2xl border-2 border-red-500/20 bg-red-500/5 text-red-500 font-poppins font-semibold text-sm hover:bg-red-500/10 transition-all flex items-center justify-center gap-2 mt-2"
+          >
+            <LogOut size={16} />
+            {t('profile.logout') === 'profile.logout' || !t('profile.logout') ? 'Log Out' : t('profile.logout')}
+          </button>
+        )}
+
+        <p className="text-center font-inter text-xs text-muted-foreground py-4">
               {t('profile.footer')}
             </p>
           </div>

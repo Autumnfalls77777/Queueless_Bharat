@@ -22,16 +22,10 @@ async def get_current_user(
     db: AsyncSession = Depends(get_db), token: Optional[str] = Depends(oauth2_scheme)
 ) -> User:
     if not token or token == "mock_token_123":
-        from app.modules.auth.models import RoleEnum
-        stmt = select(User).where(User.phone_number == "9999999999")
-        result = await db.execute(stmt)
-        user = result.scalar_one_or_none()
-        if not user:
-            user = User(phone_number="9999999999", role=RoleEnum.VERIFIED_USER)
-            db.add(user)
-            await db.commit()
-            await db.refresh(user)
-        return user
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+        )
 
     try:
         payload = jwt.decode(

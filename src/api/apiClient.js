@@ -1,5 +1,9 @@
 import { config } from '@/config';
 
+const MAIN_API_TIMEOUT_MS = 3000;
+const NODE_API_TIMEOUT_MS = 3000;
+const ML_API_TIMEOUT_MS = 8000;
+
 /**
  * Generic API client for the main FastAPI backend (config.apiUrl).
  * Automatically attaches the JWT auth header when a token is present.
@@ -13,7 +17,7 @@ export const apiClient = async (endpoint, options = {}) => {
   };
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 6000);
+  const timeoutId = setTimeout(() => controller.abort(), MAIN_API_TIMEOUT_MS);
 
   try {
     const response = await fetch(`${config.apiUrl}${endpoint}`, {
@@ -64,7 +68,7 @@ export const mlApiClient = async (endpoint, options = {}) => {
   const defaultHeaders = { 'Content-Type': 'application/json' };
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 6000);
+  const timeoutId = setTimeout(() => controller.abort(), ML_API_TIMEOUT_MS);
 
   try {
     const response = await fetch(`${config.mlApiUrl}${endpoint}`, {
@@ -116,7 +120,7 @@ export const nodeApiClient = async (endpoint, options = {}) => {
   const defaultHeaders = { 'Content-Type': 'application/json' };
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 6000);
+  const timeoutId = setTimeout(() => controller.abort(), NODE_API_TIMEOUT_MS);
 
   try {
     const response = await fetch(`${nodeApiUrl}${endpoint}`, {
@@ -158,4 +162,3 @@ export const nodeApiClient = async (endpoint, options = {}) => {
     throw error;
   }
 };
-

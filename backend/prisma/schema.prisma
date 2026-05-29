@@ -1,79 +1,84 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["partialIndexes"]
+  engineType      = "library"
+}
+
 datasource db {
   provider = "postgresql"
 }
 
-generator client {
-  provider   = "prisma-client-js"
-  engineType = "library"
-}
-
 model Office {
-  id          String   @id @default(uuid()) @db.Uuid
-  name        String
-  type        String   // e.g., "RTO", "Aadhaar_Centre", "Bank"
-  address     String
-  latitude    Float
-  longitude   Float
-  state       String
-  district    String
-  services    Service[]
-  snapshots   QueueSnapshot[]
-  predictions CrowdPrediction[]
-  incidents   Incident[]
+  id             String            @id @default(uuid()) @db.Uuid
+  name           String
+  type           String
+  address        String
+  latitude       Float
+  longitude      Float
+  state          String
+  district       String
+  announcements  announcements[]
+  predictions    CrowdPrediction[]
+  feedback       feedback[]
+  incidents      Incident[]
+  snapshots      QueueSnapshot[]
+  services       Service[]
+  virtual_tokens virtual_tokens[]
 
   @@map("offices")
 }
 
 model Service {
-  id        String   @id @default(uuid()) @db.Uuid
-  officeId  String   @db.Uuid   @map("office_id")
-  office    Office   @relation(fields: [officeId], references: [id])
-  name      String   // e.g., "New Driving License"
-  avgTime   Int      @map("avg_time") // Base calculation metric: Average service time in minutes
-  snapshots QueueSnapshot[]
+  id             String           @id @default(uuid()) @db.Uuid
+  officeId       String           @map("office_id") @db.Uuid
+  name           String
+  avgTime        Int              @map("avg_time")
+  snapshots      QueueSnapshot[]
+  office         Office           @relation(fields: [officeId], references: [id])
+  virtual_tokens virtual_tokens[]
 
   @@map("services")
 }
 
 model QueueSnapshot {
   id               String   @id @default(uuid()) @db.Uuid
-  officeId         String   @db.Uuid   @map("office_id")
-  office           Office   @relation(fields: [officeId], references: [id])
-  serviceId        String   @db.Uuid   @map("service_id")
-  service          Service  @relation(fields: [serviceId], references: [id])
+  officeId         String   @map("office_id") @db.Uuid
+  serviceId        String   @map("service_id") @db.Uuid
   timestamp        DateTime @default(now())
   peopleCount      Int      @default(0) @map("people_count")
   estimatedWaitMin Int      @default(0) @map("estimated_wait_min")
-  source           String   @default("MANUAL") // "CV" or "MANUAL"
+  source           String   @default("MANUAL")
   confidenceScore  Float?   @map("confidence_score")
   identityHash     String?  @map("identity_hash")
   queueNumber      Int?     @map("queue_number")
   status           String   @default("ACTIVE")
   createdAt        DateTime @default(now()) @map("created_at")
+  office           Office   @relation(fields: [officeId], references: [id])
+  service          Service  @relation(fields: [serviceId], references: [id])
 
   @@map("queue_snapshots")
 }
 
 model CrowdPrediction {
   id             String   @id @default(uuid()) @db.Uuid
-  officeId       String   @db.Uuid @map("office_id")
-  office         Office   @relation(fields: [officeId], references: [id])
+  officeId       String   @map("office_id") @db.Uuid
   date           DateTime
-  hourSlot       Int      @map("hour_slot") // 0-23 representing time windows
-  predictedLevel String   @map("predicted_level") // LOW, MODERATE, HIGH, VERY_HIGH
+  hourSlot       Int      @map("hour_slot")
+  predictedLevel String   @map("predicted_level")
+  office         Office   @relation(fields: [officeId], references: [id])
 
   @@map("crowd_predictions")
 }
 
 model Camera {
-  id           String         @id @default(uuid()) @db.Uuid
-  officeId     String         @db.Uuid @map("office_id")
-  serviceId    String         @db.Uuid @map("service_id")
-  rtspUrl      String         @map("rtsp_url") // Connection string: rtsp://admin:pass@ip:port/stream
-  status       CameraStatus   @default(ONLINE)
-  createdAt    DateTime       @default(now()) @map("created_at")
-  updatedAt    DateTime       @updatedAt @map("updated_at")
-  analytics    CctvAnalytics[]
+  id        String          @id @default(uuid()) @db.Uuid
+  officeId  String          @map("office_id") @db.Uuid
+  serviceId String          @map("service_id") @db.Uuid
+  rtspUrl   String          @map("rtsp_url")
+  status    CameraStatus    @default(ONLINE)
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+  analytics CctvAnalytics[]
 
   @@unique([officeId, serviceId])
   @@map("cameras")
@@ -81,13 +86,147 @@ model Camera {
 
 model CctvAnalytics {
   id                String   @id @default(uuid()) @db.Uuid
-  cameraId          String   @db.Uuid   @map("camera_id")
-  camera            Camera   @relation(fields: [cameraId], references: [id], onDelete: Cascade)
-  detectedHeadcount Int      @map("detected_headcount") // People detected in the queue frame
-  anomalyFlag       Boolean  @default(false) @map("anomaly_flag") // True if headcount doesn't match active tokens
+  cameraId          String   @map("camera_id") @db.Uuid
+  detectedHeadcount Int      @map("detected_headcount")
+  anomalyFlag       Boolean  @default(false) @map("anomaly_flag")
   recordedAt        DateTime @default(now()) @map("recorded_at")
+  camera            Camera   @relation(fields: [cameraId], references: [id], onDelete: Cascade)
 
   @@map("cctv_analytics")
+}
+
+model StateHolidayCalendar {
+  id          String   @id @default(uuid()) @db.Uuid
+  state       String
+  date        String
+  holidayName String   @map("holiday_name")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([state, date])
+  @@map("state_holiday_calendar")
+}
+
+model Incident {
+  id              String    @id @default(uuid()) @db.Uuid
+  officeId        String    @map("office_id") @db.Uuid
+  type            String
+  severity        String
+  status          String    @default("PENDING")
+  description     String
+  confidenceScore Float?    @map("confidence_score")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  resolvedAt      DateTime? @map("resolved_at")
+  alerts          Alert[]
+  office          Office    @relation(fields: [officeId], references: [id])
+
+  @@map("incidents")
+}
+
+model Alert {
+  id         String    @id @default(uuid()) @db.Uuid
+  incidentId String?   @map("incident_id") @db.Uuid
+  title      String
+  message    String
+  priority   String
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  incident   Incident? @relation(fields: [incidentId], references: [id])
+
+  @@map("alerts")
+}
+
+model announcements {
+  id         String    @id @db.Uuid
+  office_id  String?   @db.Uuid
+  title      String    @db.VarChar
+  content    String    @db.VarChar
+  created_at DateTime? @db.Timestamp(6)
+  expires_at DateTime? @db.Timestamp(6)
+  offices    Office?   @relation(fields: [office_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model audit_logs {
+  id         String    @id @db.Uuid
+  user_id    String?   @db.Uuid
+  action     String    @db.VarChar
+  resource   String    @db.VarChar
+  details    String?   @db.VarChar
+  ip_address String?   @db.VarChar
+  created_at DateTime? @db.Timestamp(6)
+}
+
+model emergency_broadcasts {
+  id          String    @id @db.Uuid
+  title       String    @db.VarChar
+  message     String    @db.VarChar
+  region      String    @db.VarChar
+  hazard_type String    @db.VarChar
+  priority    String    @db.VarChar
+  active      Boolean?
+  created_at  DateTime? @db.Timestamp(6)
+}
+
+model feedback {
+  id         String    @id @db.Uuid
+  user_id    String?   @db.Uuid
+  office_id  String    @db.Uuid
+  rating     Int
+  comments   String?   @db.VarChar
+  created_at DateTime? @db.Timestamp(6)
+  offices    Office    @relation(fields: [office_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users?    @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+}
+
+model incident_reports {
+  id          String    @id @db.Uuid
+  category    String    @db.VarChar
+  description String    @db.VarChar
+  severity    String?   @db.VarChar
+  status      String?   @db.VarChar
+  location    String    @db.VarChar
+  image_url   String?   @db.VarChar
+  created_at  DateTime? @db.Timestamp(6)
+}
+
+model refresh_tokens {
+  id         String    @id @db.Uuid
+  user_id    String    @db.Uuid
+  token      String    @unique(map: "ix_refresh_tokens_token") @db.VarChar
+  expires_at DateTime  @db.Timestamptz(6)
+  revoked    Boolean?
+  created_at DateTime? @db.Timestamptz(6)
+  users      users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model users {
+  id                        String           @id @db.Uuid
+  phone_number              String?          @unique(map: "ix_users_phone_number") @db.VarChar
+  hashed_verification_token String?          @db.VarChar
+  role                      roleenum
+  is_active                 Boolean?
+  created_at                DateTime?        @db.Timestamptz(6)
+  updated_at                DateTime?        @db.Timestamptz(6)
+  email                     String?          @unique(map: "ix_users_email", where: raw("(email IS NOT NULL)")) @db.VarChar
+  password_hash             String?          @db.VarChar
+  display_name              String?          @db.VarChar
+  feedback                  feedback[]
+  refresh_tokens            refresh_tokens[]
+  virtual_tokens            virtual_tokens[]
+}
+
+model virtual_tokens {
+  id           String           @id @db.Uuid
+  user_id      String           @db.Uuid
+  office_id    String           @db.Uuid
+  service_id   String           @db.Uuid
+  token_number String           @db.VarChar
+  status       tokenstatusenum?
+  expires_at   DateTime         @db.Timestamp(6)
+  created_at   DateTime?        @db.Timestamp(6)
+  updated_at   DateTime?        @db.Timestamp(6)
+  offices      Office           @relation(fields: [office_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  services     Service          @relation(fields: [service_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users        users            @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 }
 
 enum CameraStatus {
@@ -98,42 +237,52 @@ enum CameraStatus {
   @@map("camera_status_enum")
 }
 
-model StateHolidayCalendar {
-  id          String   @id @default(uuid()) @db.Uuid
-  state       String   // e.g., "Delhi", "Madhya Pradesh", "Maharashtra"
-  date        String   // Unique timestamp identifier formatted exactly as "YYYY-MM-DD"
-  holidayName String   @map("holiday_name") // e.g., "Republic Day", "Independence Day"
-  createdAt   DateTime @default(now()) @map("created_at")
-
-  @@unique([state, date])
-  @@map("state_holiday_calendar")
+enum camerastatusenum {
+  ONLINE
+  OFFLINE
+  MAINTENANCE
 }
 
-model Incident {
-  id              String   @id @default(uuid()) @db.Uuid
-  officeId        String   @db.Uuid   @map("office_id")
-  office          Office   @relation(fields: [officeId], references: [id])
-  type            String   // e.g., "OVERCROWDING", "ANOMALY", "EMERGENCY"
-  severity        String   // "WARNING", "CRITICAL", "INFO"
-  status          String   @default("PENDING") // "PENDING", "ESCALATED", "RESOLVED"
-  description     String
-  confidenceScore Float?   @map("confidence_score")
-  createdAt       DateTime @default(now()) @map("created_at")
-  resolvedAt      DateTime? @map("resolved_at")
-  alerts          Alert[]
-
-  @@map("incidents")
+enum predictionlevelenum {
+  LOW
+  MODERATE
+  HIGH
+  VERY_HIGH
 }
 
-model Alert {
-  id         String   @id @default(uuid()) @db.Uuid
-  incidentId String?  @db.Uuid @map("incident_id")
-  incident   Incident? @relation(fields: [incidentId], references: [id])
-  title      String
-  message    String
-  priority   String   // "CRITICAL", "HIGH", "MEDIUM"
-  active     Boolean  @default(true)
-  createdAt  DateTime @default(now()) @map("created_at")
+enum queuesourceenum {
+  CV
+  MANUAL
+}
 
-  @@map("alerts")
+enum roleenum {
+  SUPER_ADMIN
+  STATE_ADMIN
+  OFFICE_ADMIN
+  STAFF_OPERATOR
+  VERIFIED_USER
+  ANONYMOUS
+}
+
+enum tokenstatusenum {
+  BOOKED
+  CALLED
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+}
+
+model Ticket {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  email     String
+  phone     String?
+  age       Int?
+  subject   String?
+  message   String
+  status    String   @default("OPEN")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("tickets")
 }

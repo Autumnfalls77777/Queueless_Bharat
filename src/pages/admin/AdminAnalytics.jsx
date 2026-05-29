@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { 
   BrainCircuit, ShieldAlert, Activity, TrendingUp,
-  Map as MapIcon, Zap, AlertTriangle, Crosshair, MapPin, CheckCircle
+  Map as MapIcon, Zap, AlertTriangle, Crosshair
 } from 'lucide-react';
 import { useMLBackend } from '@/hooks/useMLBackend';
 import { queueService } from '@/services/queueService';

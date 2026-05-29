@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Bell, CheckCircle2, Smartphone, MessageSquare, Mail, Zap,
   TrendingDown, AlertTriangle, Clock, CalendarX, Ticket, ArrowRight,
   Shield
 } from 'lucide-react';
-import { OFFICES } from '@/data/mockOffices';
 import CrowdBadge from '@/components/ui/CrowdBadge';
 import { useLanguage } from '@/context/LanguageContext';
+import { queueService } from '@/services/queueService';
+import { haversineKm } from '@/utils/demoPlaces';
 
 const ALERT_TYPES = [
   { id: 'low_crowd', icon: TrendingDown, color: '#1FA971', bg: '#D1FAE5', label: 'Low Crowd Alert', desc: 'Queue drops below 20 people', default: true },
@@ -127,6 +128,8 @@ function OTPVerification({ phone, onVerified, onCancel }) {
 export default function SmartAlerts() {
   const [step, setStep] = useState('offices');
   const [selectedOffices, setSelectedOffices] = useState([]);
+  const [nearbyOffices, setNearbyOffices] = useState([]);
+  const [officesLoading, setOfficesLoading] = useState(true);
   const [alertToggles, setAlertToggles] = useState(
     Object.fromEntries(ALERT_TYPES.map(t => [t.id, t.default]))
   );
@@ -134,12 +137,68 @@ export default function SmartAlerts() {
   const [channel, setChannel] = useState('whatsapp');
   const [showVerify, setShowVerify] = useState(false);
   const { t } = useLanguage();
+  const trOr = (key, fallback) => {
+    const value = t(key);
+    return value === key ? fallback : value;
+  };
 
   const toggleOffice = id =>
     setSelectedOffices(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
   const stepState = { offices: 0, preferences: 1, contact: 2 };
   const stepLabels = ['Offices', 'Preferences', 'Contact'];
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const getSavedLocation = () => {
+      for (const key of ['locationCache', 'userCoords']) {
+        try {
+          const value = JSON.parse(localStorage.getItem(key) || 'null');
+          if (Array.isArray(value) && Number.isFinite(Number(value[0])) && Number.isFinite(Number(value[1]))) {
+            return [Number(value[0]), Number(value[1])];
+          }
+        } catch {}
+      }
+      return null;
+    };
+
+    async function loadNearbyOffices() {
+      setOfficesLoading(true);
+      try {
+        const location = getSavedLocation();
+        const offices = await queueService.getOffices();
+        const sorted = offices
+          .map((office) => {
+            const lat = Number(office.lat ?? office.latitude);
+            const lng = Number(office.lng ?? office.longitude);
+            const distanceKm = location && Number.isFinite(lat) && Number.isFinite(lng)
+              ? haversineKm(location[0], location[1], lat, lng)
+              : null;
+
+            return {
+              ...office,
+              distanceKm,
+              displayDistance: distanceKm == null ? office.distance || 'Nearby' : `${distanceKm.toFixed(1)} km`,
+            };
+          })
+          .filter((office) => office.distanceKm == null || office.distanceKm <= 25)
+          .sort((a, b) => (a.distanceKm ?? Number.MAX_SAFE_INTEGER) - (b.distanceKm ?? Number.MAX_SAFE_INTEGER))
+          .slice(0, 8);
+
+        if (!cancelled) setNearbyOffices(sorted);
+      } catch {
+        if (!cancelled) setNearbyOffices([]);
+      } finally {
+        if (!cancelled) setOfficesLoading(false);
+      }
+    }
+
+    loadNearbyOffices();
+    return () => { cancelled = true; };
+  }, []);
+
+  const visibleOffices = useMemo(() => nearbyOffices, [nearbyOffices]);
 
   return (
     <div className="w-full pb-8 flex flex-col items-center min-h-screen">
@@ -232,9 +291,14 @@ export default function SmartAlerts() {
             <motion.div key="offices" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-3">
               <div>
                 <h2 className="font-poppins font-semibold text-foreground text-base">{t('alerts.selectOffices')}</h2>
-                <p className="font-inter text-xs text-muted-foreground mt-0.5">{t('alerts.selectOfficesDesc')}</p>
+                <p className="font-inter text-xs text-muted-foreground mt-0.5">{officesLoading ? 'Loading nearby offices from live infrastructure...' : t('alerts.selectOfficesDesc')}</p>
               </div>
-              {OFFICES.map(office => {
+              {!officesLoading && visibleOffices.length === 0 && (
+                <div className="bg-card rounded-2xl p-5 border border-border/30 text-sm text-muted-foreground">
+                  No nearby monitored infrastructure was found. Set your location on the map, then come back to alerts.
+                </div>
+              )}
+              {visibleOffices.map(office => {
                 const selected = selectedOffices.includes(office.id);
                 return (
                   <motion.button
@@ -249,12 +313,12 @@ export default function SmartAlerts() {
                       {selected && <CheckCircle2 size={13} className="text-white dark:text-[#0B1F3A]" />}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-poppins font-semibold text-sm text-foreground truncate">{t(`office.${office.name.replace(/\s+/g, '')}`) || office.name}</p>
-                      <p className="font-inter text-xs text-muted-foreground">{t(`city.${office.city.replace(/\s+/g, '')}`) || office.city} • {office.distance}</p>
+                      <p className="font-poppins font-semibold text-sm text-foreground truncate">{trOr(`office.${office.name.replace(/\s+/g, '')}`, office.name)}</p>
+                      <p className="font-inter text-xs text-muted-foreground">{trOr(`city.${(office.city || office.district || '').replace(/\s+/g, '')}`, office.city || office.district || 'Nearby')} • {office.displayDistance}</p>
                     </div>
                     <div className="flex flex-col items-end gap-1 shrink-0">
-                      <CrowdBadge level={office.crowdLevel} size="xs" />
-                      <span className="font-inter text-xs text-muted-foreground">{office.avgWait}{t('map.minWait') ? ' ' + t('map.minWait') : 'm wait'}</span>
+                      {office.crowdLevel ? <CrowdBadge level={office.crowdLevel} size="xs" /> : <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full uppercase">Processing</span>}
+                      <span className="font-inter text-xs text-muted-foreground">{office.avgWait ?? 0}{t('map.minWait') ? ' ' + t('map.minWait') : 'm wait'}</span>
                     </div>
                   </motion.button>
                 );

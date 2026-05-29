@@ -5,6 +5,41 @@ from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 
+async def ensure_auth_schema_and_seed_admin():
+    from sqlalchemy import text
+    from sqlalchemy.future import select
+    from app.db.session import AsyncSessionLocal, engine
+    from app.modules.auth.models import User, RoleEnum
+    from app.core.security import get_user_password_hash
+
+    async with engine.begin() as conn:
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name VARCHAR"))
+        await conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email ON users (email) WHERE email IS NOT NULL"))
+
+    admin_email = os.getenv("DEFAULT_ADMIN_EMAIL", "prabaljaiswal69420@gmail.com").strip().lower()
+    admin_password = os.getenv("DEFAULT_ADMIN_PASSWORD", "autumnshade@12345")
+
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(select(User).where(User.email == admin_email))
+        user = result.scalar_one_or_none()
+        if not user:
+            user = User(
+                email=admin_email,
+                display_name="Prabal Jaiswal",
+                role=RoleEnum.SUPER_ADMIN,
+                password_hash=get_user_password_hash(admin_password),
+                is_active=True,
+            )
+            db.add(user)
+        else:
+            user.role = RoleEnum.SUPER_ADMIN
+            user.is_active = True
+            if not user.password_hash:
+                user.password_hash = get_user_password_hash(admin_password)
+        await db.commit()
+
 def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.PROJECT_NAME,
@@ -33,6 +68,7 @@ def create_app() -> FastAPI:
         from app.db.base import Base
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+        await ensure_auth_schema_and_seed_admin()
         print("Database tables initialized/verified on startup.")
 
     @app.get("/health")

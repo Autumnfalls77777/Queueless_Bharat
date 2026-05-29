@@ -1,0 +1,9 @@
+{
+    "office_id": "local-office-3c5ac2f5-639b-46df-bba6-2074c660baf1",
+    "camera_id": "CAM1",
+    "office_type": "government",
+    "snapshot_timestamp": "2026-05-28T16:44:10.365509+05:30",
+    "people_in_queue": 2,
+    "source": "cctv",
+    "confidence_score": 0.9
+}
